@@ -1,0 +1,2 @@
+Double-click PLAY-EMBERBOUND.bat to start the game and online room server.
+Keep its window open while you play. To let friends connect over the internet, host this game on a public Node.js server.

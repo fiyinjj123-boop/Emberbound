@@ -1,0 +1,22 @@
+{
+  "name": "emberbound-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "python tools/generate-textures.py && vite build",
+    "generate:textures": "python tools/generate-textures.py",
+    "preview": "vite preview --host 0.0.0.0",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.0"
+  }
+}

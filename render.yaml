@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: emberbound-online
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /

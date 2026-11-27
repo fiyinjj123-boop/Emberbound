@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#101721" />
+    <meta name="description" content="Explore Astra, befriend Embermounds, and relight the beacon in Emberbound." />
+    <title>Emberbound — Astra Adventure</title>
+  </head>
+  <body>
+    <main id="game" aria-label="Emberbound 3D adventure">
+      <div id="scene" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <div class="brand-lockup"><span class="brand-mark">E</span><div><b>EMBERBOUND</b><small>ASTRA ADVENTURE</small></div></div>
+        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
+      </header>
+
+      <section class="hud-top" aria-live="polite">
+        <article class="glass-card player-card">
+          <div class="card-kicker"><span class="spark">✦</span> YOUR PARTNER</div>
+          <div class="partner-row"><div class="partner-icon">🔥</div><div class="partner-copy"><b id="party-name">FIZZIT</b><small id="party-level">FIRE · LV 1</small></div><span id="coins" class="coin-count">◈ 20</span></div>
+          <div class="hp-track"><i id="party-hp-bar"></i></div><div id="party-hp" class="hp-caption">HP 23 / 23</div>
+          <div id="co-op-status" class="coop-tag">2P LOCAL CO-OP · PLAYER 2 READY</div>
+        </article>
+        <article class="glass-card quest-card">
+          <div class="card-kicker">ACTIVE QUEST <span class="quest-dot"></span></div>
+          <b id="quest-name">THE LITTLE THIEF</b>
+          <p id="quest-objective">Find Nipkit in Whisperwood and earn its trust.</p>
+          <div class="quest-progress"><span id="quest-progress-fill"></span></div>
+          <small id="quest-count">ASTRA JOURNAL · 0 / 4 CHAPTERS</small>
+        </article>
+      </section>
+
+      <div class="location-chip"><span class="location-pin">◆</span><span id="location-name">EMBERFIELD</span><span class="chip-separator">/</span><span id="location-weather">SUNNY CLEARING</span></div>
+
+      <section id="welcome" class="welcome-screen">
+        <div class="welcome-content">
+          <div class="eyebrow"><span></span> A 3D CREATURE ADVENTURE <span></span></div>
+          <h1>Find your <em>spark.</em></h1>
+          <p>Explore Astra, befriend the Embermounds, and bring the beacon back to life.</p>
+          <button id="start-button" class="primary-button">BEGIN YOUR JOURNEY <span>→</span></button>
+          <div class="welcome-foot"><span>✦</span> ONLINE MULTIPLAYER <b>·</b> PLAY ON DESKTOP OR MOBILE</div>
+        </div>
+        <div class="welcome-hint">THE WIND CARRIES A SONG FROM THE WOODS</div>
+      </section>
+
+      <section id="message-card" class="message-card glass-card" aria-live="polite">
+        <span class="message-icon">✦</span><span id="message-text">Your journey begins in Astra. Explore the trail and meet its Embermounds.</span>
+      </section>
+
+      <section id="battle-panel" class="battle-panel glass-card" hidden aria-live="polite">
+        <div class="battle-top"><div><div class="card-kicker"><span class="battle-dot"></span> WILD ENCOUNTER</div><b id="enemy-name">NIPKIT</b><small id="enemy-level">DARK · LV 1</small></div><div class="enemy-hp-wrap"><div class="hp-caption">FOE HP</div><div class="hp-track"><i id="enemy-hp-bar"></i></div><small id="enemy-hp">23 / 23</small></div></div>
+        <div class="battle-actions">
+          <button data-action="attack" class="battle-button hotkey"><span>01</span> SPARK SPIT <kbd>1</kbd></button>
+          <button data-action="special" class="battle-button hotkey"><span>02</span> FLARE DASH <kbd>2</kbd></button>
+          <button data-action="guard" class="battle-button hotkey"><span>◈</span> GUARD <kbd>G</kbd></button>
+          <button data-action="capture" class="battle-button catch hotkey"><span>✦</span> BEFRIEND <kbd>C</kbd></button>
+          <button data-action="run" class="battle-button quiet hotkey"><span>↗</span> RETREAT <kbd>R</kbd></button>
+        </div>
+        <div class="battle-coop-hint">YOUR FRIEND IS EXPLORING ASTRA WITH YOU</div>
+      </section>
+
+      <footer class="bottom-hud">
+        <div class="controls-hint"><span class="keyboard-icon">⌨</span><span id="controls-copy">WASD MOVE <b>·</b> E EXPLORE <b>·</b> RIGHT-DRAG CAMERA</span></div>
+        <div class="bottom-right"><span class="save-indicator"><i></i> JOURNEY SAVED</span><button id="help-button" class="help-button">? <span>CONTROLS</span></button></div>
+      </footer>
+
+      <aside id="help-popover" class="help-popover glass-card" hidden>
+        <button id="close-help" class="close-help" aria-label="Close controls">×</button><div class="card-kicker">HOW TO PLAY</div>
+        <div class="help-grid"><b>PLAYER</b><span>W A S D move · Space jump · Shift crouch · E interact</span><b>ONLINE</b><span>Open ONLINE PLAY, host a room, then share its code</span><b>CAMERA</b><span>Right-drag to look · scroll to zoom</span><b>VIEW</b><span>F5 first person · F6 reset camera</span><b>MOBILE</b><span>Left stick moves · JUMP and CROUCH buttons</span></div>
+      </aside>
+
+      <section id="online-modal" class="online-modal" hidden aria-label="Online multiplayer room">
+        <div class="online-card glass-card">
+          <button id="online-close" class="close-help" aria-label="Close online play">×</button>
+          <div class="card-kicker">ASTRA NETWORK</div>
+          <h2>Play online</h2>
+          <p>Host a room and share its code with a friend, or join their room.</p>
+          <button id="host-room" class="primary-button online-primary">HOST A ROOM <span>→</span></button>
+          <div class="room-join"><input id="room-code-input" maxlength="6" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code"><button id="join-room" class="online-secondary">JOIN</button></div>
+          <div id="online-status" class="online-status" aria-live="polite">Connect with another player in the same world.</div>
+          <div id="active-room" class="active-room" hidden><span>ROOM CODE</span><b id="active-room-code">------</b><button id="copy-room">COPY CODE</button></div>
+          <button id="leave-room" class="leave-room" disabled>LEAVE ROOM</button>
+        </div>
+      </section>
+
+      <nav id="mobile-controls" class="mobile-controls" aria-label="Touch game controls">
+        <div id="virtual-stick" class="virtual-stick"><div class="stick-ring"></div><div id="stick-knob" class="stick-knob"></div><span class="stick-label">MOVE</span></div>
+        <div class="mobile-buttons"><button data-mobile="tonic" class="mobile-action tonic">TONIC</button><button data-mobile="berry" class="mobile-action berry">BERRY</button><button data-mobile="interact" class="mobile-action interact">ACTION</button><button data-mobile="jump" class="mobile-action">JUMP</button><button data-mobile="crouch" class="mobile-action">CROUCH</button></div>
+      </nav>
+      <nav id="mobile-battle-controls" class="mobile-battle-controls" aria-label="Touch battle controls" hidden>
+        <button data-action="attack" class="mobile-action hotkey">SPARK</button><button data-action="special" class="mobile-action hotkey">FLARE</button><button data-action="guard" class="mobile-action hotkey">GUARD</button><button data-action="capture" class="mobile-action hotkey">CATCH</button><button data-action="run" class="mobile-action hotkey">RUN</button>
+      </nav>
+      <div id="toast" class="toast" role="status"></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

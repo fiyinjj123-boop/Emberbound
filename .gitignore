@@ -1,0 +1,5 @@
+node_modules/
+.vite/
+dist/
+public/textures/*.jpg
+public/textures/*.png
