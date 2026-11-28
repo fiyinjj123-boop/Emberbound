@@ -630,6 +630,7 @@ function updateMapPosition() {
 }
 
 function setMapOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
   $('#world-map').hidden = !open;
   if (open) { updateMapInterface(); $('#map-close').focus(); }
   else $('#map-button').focus();
@@ -1007,6 +1008,7 @@ for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) cr
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'f5', 'f6', 'escape'].includes(key)) event.preventDefault();
+  if (key === 'escape' && document.pointerLockElement) document.exitPointerLock();
   if (!keyDown.has(key)) pressed.add(key);
   keyDown.add(key);
 });
@@ -1017,15 +1019,34 @@ renderer?.domElement.addEventListener('contextmenu', (event) => event.preventDef
 renderer?.domElement.addEventListener('pointerdown', (event) => {
   if (event.button === 2) {
     event.preventDefault();
-    pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    renderer.domElement.setPointerCapture(event.pointerId);
+    if (document.pointerLockElement === renderer.domElement) return;
+    const beginDragFallback = () => {
+      pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      renderer.domElement.setPointerCapture(event.pointerId);
+    };
+    try {
+      const request = renderer.domElement.requestPointerLock?.();
+      if (!request) beginDragFallback();
+      else request.catch?.(beginDragFallback);
+    } catch { beginDragFallback(); }
   }
 });
 renderer?.domElement.addEventListener('pointermove', (event) => {
+  if (document.pointerLockElement === renderer.domElement) {
+    state.yaw = Math.atan2(Math.sin(state.yaw + event.movementX * 0.006), Math.cos(state.yaw + event.movementX * 0.006));
+    state.pitch = THREE.MathUtils.clamp(state.pitch + event.movementY * 0.004, 0.06, 1.12);
+    return;
+  }
   if (!pointerLook || event.pointerId !== pointerLook.id) return;
   state.yaw = Math.atan2(Math.sin(state.yaw + (event.clientX - pointerLook.x) * 0.006), Math.cos(state.yaw + (event.clientX - pointerLook.x) * 0.006));
   state.pitch = THREE.MathUtils.clamp(state.pitch + (event.clientY - pointerLook.y) * 0.004, 0.06, 1.12);
   pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === renderer?.domElement;
+  gameEl.classList.toggle('pointer-locked', locked);
+  pointerLook = null;
+  if (locked) showToast('MOUSE LOCKED · ESC TO RELEASE');
 });
 renderer?.domElement.addEventListener('pointerup', (event) => { if (pointerLook?.id === event.pointerId) pointerLook = null; });
 renderer?.domElement.addEventListener('pointercancel', () => { pointerLook = null; });
