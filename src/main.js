@@ -564,6 +564,7 @@ function updateInterface() {
   $('#quest-objective').textContent = quest[1];
   $('#quest-progress-fill').style.width = `${Math.min(100, state.questStep / 4 * 100)}%`;
   $('#quest-count').textContent = `ASTRA JOURNAL · ${state.questStep} / 4 CHAPTERS`;
+  updateMapInterface();
   const battlePanel = $('#battle-panel');
   battlePanel.hidden = !state.battle;
   if (state.battle) {
@@ -594,6 +595,34 @@ function updateInterface() {
     document.querySelector('[data-mobile="tonic"]').textContent = 'TONIC';
     document.querySelector('[data-mobile="interact"]').textContent = 'ACTION';
   }
+}
+
+function updateMapInterface() {
+  const quest = QUESTS[state.questStep];
+  $('#map-current-location').textContent = AREAS[state.area].toUpperCase();
+  $('#map-current-quest').textContent = quest[0];
+  $('#map-quest-objective').textContent = quest[1];
+  document.querySelectorAll('.map-zone').forEach((zone) => {
+    const index = Number(zone.dataset.zone);
+    zone.classList.toggle('is-current', index === state.area);
+    zone.classList.toggle('is-complete', index < state.questStep);
+    zone.classList.toggle('is-locked', index > state.area && index > state.questStep);
+  });
+  updateMapPosition();
+}
+
+function updateMapPosition() {
+  const bounds = [[61, 307, 188, 142], [244, 157, 200, 151], [422, 296, 202, 143], [611, 145, 198, 147], [612, 24, 196, 129]][state.area];
+  const [left, top, width, height] = bounds;
+  const x = left + THREE.MathUtils.clamp((state.player.x + 35) / 70, 0.08, 0.92) * width;
+  const y = top + THREE.MathUtils.clamp((35 - state.player.z) / 70, 0.08, 0.92) * height;
+  $('#map-player-marker').setAttribute('transform', `translate(${x} ${y})`);
+}
+
+function setMapOpen(open) {
+  $('#world-map').hidden = !open;
+  if (open) { updateMapInterface(); $('#map-close').focus(); }
+  else $('#map-button').focus();
 }
 
 function setOnlineStatus(message) { $('#online-status').textContent = message; }
@@ -650,6 +679,10 @@ function handleOnlineMessage(message) {
 }
 function connectOnline(mode, code = '') {
   if (onlineSession.socket) return;
+  if (location.hostname.endsWith('.github.io')) {
+    setOnlineStatus('This GitHub Pages launch is solo. Online rooms need a separate live game server.');
+    return;
+  }
   if (!state.started) startGame();
   setOnlineStatus('Connecting to the online room server…');
   $('#host-room').disabled = true; $('#join-room').disabled = true;
@@ -700,6 +733,7 @@ function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
   const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
     (keyDown.has('w') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
+  if (!$('#world-map').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
     const target = new THREE.Vector3();
@@ -831,6 +865,7 @@ function frame(now) {
   if (waterMesh) waterMesh.position.x = Math.sin(now * 0.001) * 0.06;
   if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.58 * pulse, 0.66 * pulse, 0.08); }
   updateCamera(delta);
+  updateMapPosition();
   if (onlineSession.connected && onlineSession.roomCode && onlineSession.socket?.readyState === WebSocket.OPEN && now - onlineSession.lastSent > 66) {
     onlineSession.lastSent = now;
     onlineSession.socket.send(JSON.stringify({
@@ -845,6 +880,11 @@ function frame(now) {
 }
 
 function processPressedKeys() {
+  if (!$('#world-map').hidden) {
+    if (pressed.delete('m') || pressed.delete('escape')) setMapOpen(false);
+    return;
+  }
+  if (pressed.delete('m')) { setMapOpen(true); return; }
   if (pressed.delete('e')) interact();
   if (pressed.delete(' ') && !state.battle && state.jumpY[0] === 0) state.jumpV[0] = 6.4;
   if (pressed.delete('f5')) { state.firstPerson = !state.firstPerson; playerOne.root.visible = !state.firstPerson; state.pitch = state.firstPerson ? 0 : 0.42; showToast(state.firstPerson ? 'FIRST PERSON' : 'THIRD PERSON'); }
@@ -903,6 +943,9 @@ function chirp(frequency, duration) {
 }
 
 $('#start-button').addEventListener('click', startGame);
+$('#map-button').addEventListener('click', () => setMapOpen(true));
+$('#map-close').addEventListener('click', () => setMapOpen(false));
+$('#world-map').addEventListener('click', (event) => { if (event.target === $('#world-map')) setMapOpen(false); });
 $('#online-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#online-close').addEventListener('click', () => { $('#online-modal').hidden = true; });
 $('#host-room').addEventListener('click', () => connectOnline('host'));
@@ -983,3 +1026,4 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(innerWidth, innerHeight);
 });
+
