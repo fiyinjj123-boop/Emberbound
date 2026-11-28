@@ -1033,13 +1033,13 @@ renderer?.domElement.addEventListener('pointerdown', (event) => {
 });
 renderer?.domElement.addEventListener('pointermove', (event) => {
   if (document.pointerLockElement === renderer.domElement) {
-    state.yaw = Math.atan2(Math.sin(state.yaw + event.movementX * 0.006), Math.cos(state.yaw + event.movementX * 0.006));
-    state.pitch = THREE.MathUtils.clamp(state.pitch + event.movementY * 0.004, 0.06, 1.12);
+    state.yaw = Math.atan2(Math.sin(state.yaw - event.movementX * 0.006), Math.cos(state.yaw - event.movementX * 0.006));
+    state.pitch = THREE.MathUtils.clamp(state.pitch - event.movementY * 0.004, 0.06, 1.12);
     return;
   }
   if (!pointerLook || event.pointerId !== pointerLook.id) return;
-  state.yaw = Math.atan2(Math.sin(state.yaw + (event.clientX - pointerLook.x) * 0.006), Math.cos(state.yaw + (event.clientX - pointerLook.x) * 0.006));
-  state.pitch = THREE.MathUtils.clamp(state.pitch + (event.clientY - pointerLook.y) * 0.004, 0.06, 1.12);
+  state.yaw = Math.atan2(Math.sin(state.yaw - (event.clientX - pointerLook.x) * 0.006), Math.cos(state.yaw - (event.clientX - pointerLook.x) * 0.006));
+  state.pitch = THREE.MathUtils.clamp(state.pitch - (event.clientY - pointerLook.y) * 0.004, 0.06, 1.12);
   pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
 });
 document.addEventListener('pointerlockchange', () => {
