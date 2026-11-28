@@ -748,8 +748,8 @@ function updateActors(delta) {
     if (input.lengthSq() > 1) input.normalize();
     const target = new THREE.Vector3();
     if (input.lengthSq() > 0.005 && !state.battle) {
-      vectorForward.set(Math.sin(state.yaw), 0, -Math.cos(state.yaw));
-      vectorRight.set(Math.cos(state.yaw), 0, Math.sin(state.yaw));
+      vectorForward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+      vectorRight.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
       target.addScaledVector(vectorForward, input.y).addScaledVector(vectorRight, input.x).multiplyScalar(speed);
       const desiredYaw = Math.atan2(target.x, -target.z);
       actor.root.rotation.y += angleDiff(desiredYaw, actor.root.rotation.y) * Math.min(1, delta * 10);
@@ -850,7 +850,7 @@ function updateCamera(delta) {
     : new THREE.Vector3(state.player.x, 0, state.player.z);
   if (state.firstPerson) {
     desiredCamera.set(state.player.x, 1.68, state.player.z);
-    lookTarget.set(desiredCamera.x + Math.sin(state.yaw) * Math.cos(state.pitch) * 10,
+    lookTarget.set(desiredCamera.x - Math.sin(state.yaw) * Math.cos(state.pitch) * 10,
       desiredCamera.y + Math.sin(state.pitch) * 10, desiredCamera.z - Math.cos(state.yaw) * Math.cos(state.pitch) * 10);
   } else {
     const horizontal = state.distance * Math.cos(state.pitch);
