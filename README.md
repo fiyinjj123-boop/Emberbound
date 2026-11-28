@@ -1,28 +1,42 @@
-# Emberbound
+# Emberbound Web
 
-A browser-playable 3D creature adventure set in Astra.
+Emberbound is a browser-playable 3D creature adventure with five large biomes, online two-player rooms, battles, quests, a shop, a home, and mobile controls.
 
-## Play online
+## Run it
 
-The game is served by a Node.js WebSocket server so players can host rooms and join with a six-character code. On Render, the included `render.yaml` and `Dockerfile` build the game and online room server together.
+With Node.js installed, open this folder in PowerShell and run:
 
-## Local development
-
-```sh
-pnpm install
-pnpm dev
+```powershell
+./Start-Website.ps1
 ```
 
-## Production
+Then open the local address Vite prints (usually `http://localhost:5173`). The development server also provides the online room service. Keep its terminal open while playing.
 
-```sh
-pnpm install
-pnpm build
-pnpm start
+For the built game, run `npm start` from this folder or double-click `dist/PLAY-EMBERBOUND.bat`. The game server serves the website and its WebSocket room service together. Keep its window open while playing.
+
+## Build for hosting
+
+```powershell
+./Build-Website.ps1
 ```
 
-The production server serves the built game and online rooms on the same port. Set `PORT` in the hosting environment.
+Run `npm run build` to create the approximately 25 MB game in `dist/`. Online rooms require the Node server in this project; static-only hosting will display the game but cannot connect online rooms. To let friends join from outside your computer, deploy this Node server on a public host with WebSocket support and HTTPS.
 
-## Deployment
+## First launch on GitHub Pages
 
-Deploy the repository as a Render Blueprint using `render.yaml`. The Docker build creates the original biome terrain maps, builds the 3D client, and starts the WebSocket server.
+The included GitHub Actions workflow builds the game and publishes it to:
+
+`https://fiyinjj123-boop.github.io/Emberbound/`
+
+In GitHub, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source. The first publish then starts automatically after the workflow is added to `main`.
+
+GitHub Pages hosts the playable solo game. Online rooms need a separate live WebSocket server; they are not available on this static first-launch site. The included `server.mjs` can still power online rooms when deployed to a WebSocket-capable host later.
+
+## Controls
+
+- Move: **WASD**, **Space** to jump, **Shift** to crouch, **E** to interact.
+- Online: choose **ONLINE PLAY**, host a room, then share its six-character code. Friends join with that code.
+- Battle: **1/2** for moves or items, **G** guard, **C** befriend, **R** retreat/rest.
+- Camera: hold **right mouse button** and drag; scroll to zoom; **F5** switches perspective; **F6** resets it.
+- Mobile: drag the left stick and use the right-side action buttons.
+
