@@ -935,6 +935,7 @@ function doBattleAction(action) {
 
 function startGame() {
   state.started = true;
+  gameEl.classList.add('game-started');
   $('#welcome').classList.add('dismissed');
   if (!restoreGame()) showMessage('Your journey begins in Astra. Explore the village and look for the trail gate.', 4000);
   updateInterface();
