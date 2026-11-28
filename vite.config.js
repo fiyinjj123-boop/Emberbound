@@ -14,7 +14,8 @@ function onlineRooms() {
 }
 
 export default defineConfig({
-  base: './',
+  base: process.env.GITHUB_ACTIONS ? '/Emberbound/' : './',
   plugins: [onlineRooms()],
   build: { chunkSizeWarningLimit: 700 },
 });
+
