@@ -37,6 +37,6 @@ GitHub Pages hosts the playable solo game. Online rooms need a separate live Web
 - Move: **WASD**, **Space** to jump, **Shift** to crouch, **E** to interact.
 - Online: choose **ONLINE PLAY**, host a room, then share its six-character code. Friends join with that code.
 - Battle: **1/2** for moves or items, **G** guard, **C** befriend, **R** retreat/rest.
-- Camera: hold **right mouse button** and drag; scroll to zoom; **F5** switches perspective; **F6** resets it.
+- Camera: **right-click** to lock the mouse and move to look; **Esc** unlocks; scroll to zoom; **F5** switches perspective; **F6** resets it.
 - Mobile: drag the left stick and use the right-side action buttons.
 
