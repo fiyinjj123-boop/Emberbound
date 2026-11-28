@@ -752,7 +752,7 @@ function updateActors(delta) {
       vectorForward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
       vectorRight.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
       target.addScaledVector(vectorForward, input.y).addScaledVector(vectorRight, input.x).multiplyScalar(speed);
-      const desiredYaw = Math.atan2(target.x, -target.z);
+      const desiredYaw = Math.atan2(-target.x, -target.z);
       actor.root.rotation.y += angleDiff(desiredYaw, actor.root.rotation.y) * Math.min(1, delta * 10);
     }
     velocity.lerp(target, Math.min(1, delta * (target.lengthSq() ? 9 : 7)));
