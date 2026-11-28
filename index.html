@@ -13,7 +13,7 @@
 
       <header class="topbar">
         <div class="brand-lockup"><span class="brand-mark">E</span><div><b>EMBERBOUND</b><small>ASTRA ADVENTURE</small></div></div>
-        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
+        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="map-button" class="online-button map-button" aria-haspopup="dialog" aria-controls="world-map">MAP <kbd>M</kbd></button><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
       </header>
 
       <section class="hud-top" aria-live="polite">
@@ -33,6 +33,35 @@
       </section>
 
       <div class="location-chip"><span class="location-pin">◆</span><span id="location-name">EMBERFIELD</span><span class="chip-separator">/</span><span id="location-weather">SUNNY CLEARING</span></div>
+
+      <section id="world-map" class="map-overlay" hidden aria-label="World map" aria-modal="true" role="dialog" aria-labelledby="map-title">
+        <div class="map-card glass-card">
+          <header class="map-header"><div><div class="card-kicker"><span class="spark">✦</span> ASTRA FIELD GUIDE</div><h2 id="map-title">World map</h2><p>Follow the old trail from Emberfield to the summit beacon.</p></div><button id="map-close" class="close-help" aria-label="Close map">×</button></header>
+          <div class="map-content">
+            <div class="map-art-wrap">
+              <svg class="world-map-art" viewBox="0 0 900 500" role="img" aria-labelledby="atlas-title atlas-description">
+                <title id="atlas-title">Map of Astra</title><desc id="atlas-description">A winding trail connects Emberfield, Whisperwood, Moonlit Creek, Old Gear Ruins, and Ember Summit.</desc>
+                <defs>
+                  <pattern id="map-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M 34 0 L 0 0 0 34" fill="none" stroke="#f4e9cf" stroke-opacity=".055" stroke-width="1"/></pattern>
+                  <filter id="map-glow" x="-200%" y="-200%" width="400%" height="400%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                </defs>
+                <rect width="900" height="500" rx="22" fill="#203b3c"/><rect width="900" height="500" rx="22" fill="url(#map-grid)"/>
+                <path class="map-contour" d="M30 90 C150 20 210 120 325 75 S530 55 590 118 755 130 860 62 M30 458 C150 398 215 474 335 424 S518 398 618 458 765 435 870 382 M70 232 C152 180 208 244 294 206 S444 184 490 243 M470 292 C540 246 602 278 675 218 S798 197 868 238"/>
+                <path class="map-route-shadow" d="M165 375 C205 342 230 309 316 250 S420 294 505 352 S642 280 706 220 S730 150 714 96"/>
+                <path class="map-route" d="M165 375 C205 342 230 309 316 250 S420 294 505 352 S642 280 706 220 S730 150 714 96"/>
+                <g class="map-zone" data-zone="0"><path class="zone-land emberfield-land" d="M64 366 C72 325 112 308 159 315 C202 300 241 333 244 371 C264 406 225 443 184 438 C144 455 90 434 73 408Z"/><path class="zone-trail" d="M84 395 Q136 365 204 402"/><path class="zone-icon" d="M116 375v-25l23-18 24 18v25h-17v-19h-13v19z M177 382l9-16 10 16z"/><text x="155" y="423" text-anchor="middle">EMBERFIELD</text><text class="map-subtitle" x="155" y="437" text-anchor="middle">VILLAGE · SHOP · HOME</text></g>
+                <g class="map-zone" data-zone="1"><path class="zone-land whisperwood-land" d="M248 229 C251 192 283 169 322 175 C358 152 403 174 411 207 C445 226 424 271 398 286 C371 311 326 295 298 302 C264 291 238 263 248 229Z"/><path class="zone-icon" d="M286 248l18-36 18 36z M317 253l22-46 22 46z M354 245l17-33 18 33z"/><text x="337" y="279" text-anchor="middle">WHISPERWOOD</text><text class="map-subtitle" x="337" y="293" text-anchor="middle">MISTY FOREST</text></g>
+                <g class="map-zone" data-zone="2"><path class="zone-land creek-land" d="M428 344 C447 307 489 297 524 316 C563 299 605 323 610 359 C632 389 599 424 562 423 C526 443 483 422 453 427 C426 410 415 379 428 344Z"/><path class="zone-water" d="M442 361 C478 339 503 386 539 360 S582 350 604 371 M440 383 C473 361 504 408 539 381 S582 373 603 392"/><text x="521" y="410" text-anchor="middle">MOONLIT CREEK</text><text class="map-subtitle" x="521" y="424" text-anchor="middle">RIVER · SONG SHRINE</text></g>
+                <g class="map-zone" data-zone="3"><path class="zone-land ruins-land" d="M618 212 C627 176 658 158 692 166 C727 145 771 162 778 198 C802 221 781 259 752 270 C721 291 684 272 655 284 C624 269 607 240 618 212Z"/><path class="zone-icon" d="M656 237v-34h13v34z M679 237v-49h13v49z M702 237v-26h13v26z M649 239h76v8h-76z"/><text x="701" y="267" text-anchor="middle">OLD GEAR RUINS</text><text class="map-subtitle" x="701" y="281" text-anchor="middle">ANCIENT WORKSHOP</text></g>
+                <g class="map-zone" data-zone="4"><path class="zone-land summit-land" d="M619 91 C627 55 661 31 698 40 C730 20 772 42 779 74 C801 101 775 131 747 139 C714 153 684 133 651 142 C624 132 607 112 619 91Z"/><path class="zone-icon" d="M660 112l30-47 25 38 15-19 23 29z M687 76l5 9 10-2-7 8 2 11-9-6-9 6 3-11-7-8 11 2z"/><text x="700" y="125" text-anchor="middle">EMBER SUMMIT</text><text class="map-subtitle" x="700" y="139" text-anchor="middle">ASTRA’S BEACON</text></g>
+                <g id="map-player-marker" filter="url(#map-glow)" aria-label="Your position"><circle r="10"/><path d="M0-5 4 3 0 1-4 3z"/><text x="14" y="-10">YOU</text></g>
+                <g class="map-compass"><circle cx="846" cy="62" r="21"/><path d="M846 45l5 17-5-4-5 4z"/><text x="846" y="96" text-anchor="middle">N</text></g>
+              </svg>
+            </div>
+            <aside class="map-legend"><div class="map-current"><span class="map-you-dot"></span><div><small>YOU ARE IN</small><b id="map-current-location">EMBERFIELD</b></div></div><div class="map-quest"><small>ACTIVE QUEST</small><b id="map-current-quest">THE LITTLE THIEF</b><p id="map-quest-objective">Find Nipkit in Whisperwood and earn its trust.</p></div><div class="map-key"><span><i class="map-key-trail"></i> TRAIL</span><span><i class="map-key-dot"></i> YOUR POSITION</span></div><div class="map-hint">Press <kbd>M</kbd> or <kbd>ESC</kbd> to close</div></aside>
+          </div>
+        </div>
+      </section>
 
       <section id="welcome" class="welcome-screen">
         <div class="welcome-content">
@@ -62,13 +91,13 @@
       </section>
 
       <footer class="bottom-hud">
-        <div class="controls-hint"><span class="keyboard-icon">⌨</span><span id="controls-copy">WASD MOVE <b>·</b> E EXPLORE <b>·</b> RIGHT-DRAG CAMERA</span></div>
+        <div class="controls-hint"><span class="keyboard-icon">⌨</span><span id="controls-copy">WASD MOVE <b>·</b> E EXPLORE <b>·</b> M MAP <b>·</b> RIGHT-DRAG CAMERA</span></div>
         <div class="bottom-right"><span class="save-indicator"><i></i> JOURNEY SAVED</span><button id="help-button" class="help-button">? <span>CONTROLS</span></button></div>
       </footer>
 
       <aside id="help-popover" class="help-popover glass-card" hidden>
         <button id="close-help" class="close-help" aria-label="Close controls">×</button><div class="card-kicker">HOW TO PLAY</div>
-        <div class="help-grid"><b>PLAYER</b><span>W A S D move · Space jump · Shift crouch · E interact</span><b>ONLINE</b><span>Open ONLINE PLAY, host a room, then share its code</span><b>CAMERA</b><span>Right-drag to look · scroll to zoom</span><b>VIEW</b><span>F5 first person · F6 reset camera</span><b>MOBILE</b><span>Left stick moves · JUMP and CROUCH buttons</span></div>
+        <div class="help-grid"><b>PLAYER</b><span>W A S D move · Space jump · Shift crouch · E interact</span><b>MAP</b><span>Press M to open Astra’s map · Esc closes it</span><b>ONLINE</b><span>Open ONLINE PLAY, host a room, then share its code</span><b>CAMERA</b><span>Right-drag to look · scroll to zoom</span><b>VIEW</b><span>F5 first person · F6 reset camera</span><b>MOBILE</b><span>Left stick moves · JUMP and CROUCH buttons</span></div>
       </aside>
 
       <section id="online-modal" class="online-modal" hidden aria-label="Online multiplayer room">
@@ -97,3 +126,4 @@
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
+
