@@ -13,7 +13,7 @@
 
       <header class="topbar">
         <div class="brand-lockup"><span class="brand-mark">E</span><div><b>EMBERBOUND</b><small>ASTRA ADVENTURE</small></div></div>
-        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="map-button" class="online-button map-button" aria-haspopup="dialog" aria-controls="world-map">MAP <kbd>M</kbd></button><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
+        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="map-button" class="online-button map-button" aria-haspopup="dialog" aria-controls="world-map">MAP <kbd>M</kbd></button><button id="guide-button" class="online-button"><span class="guide-label-long">FIELD GUIDE</span><span class="guide-label-short">GUIDE</span></button><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
       </header>
 
       <section class="hud-top" aria-live="polite">
@@ -30,6 +30,18 @@
           <div class="quest-progress"><span id="quest-progress-fill"></span></div>
           <small id="quest-count">ASTRA JOURNAL · 0 / 4 CHAPTERS</small>
         </article>
+      </section>
+
+      <section id="guide-modal" class="guide-overlay" hidden aria-label="Creature field guide" aria-modal="true" role="dialog" aria-labelledby="guide-title">
+        <div class="guide-card glass-card">
+          <header class="map-header"><div><div class="card-kicker"><span class="spark">✦</span> CREATURE ARCHIVE</div><h2 id="guide-title">Field guide</h2><p>Concept art and evolution lines from your collection.</p></div><button id="guide-close" class="close-help" aria-label="Close field guide">×</button></header>
+          <div id="guide-grid" class="guide-grid"></div>
+        </div>
+      </section>
+
+      <section id="guide-viewer" class="guide-viewer" hidden aria-label="Artwork viewer" aria-modal="true" role="dialog" aria-labelledby="guide-viewer-title">
+        <button id="guide-viewer-close" class="close-help" aria-label="Close artwork">×</button>
+        <h2 id="guide-viewer-title"></h2><img id="guide-viewer-image" alt="" /><p id="guide-viewer-caption"></p>
       </section>
 
       <div class="location-chip"><span class="location-pin">◆</span><span id="location-name">EMBERFIELD</span><span class="chip-separator">/</span><span id="location-weather">SUNNY CLEARING</span></div>
@@ -126,4 +138,3 @@
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
-

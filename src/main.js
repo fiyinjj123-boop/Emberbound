@@ -13,6 +13,37 @@ const QUESTS = [
   ['ASTRA’S BEACON', 'Find Cindercrown at Ember Summit and light the beacon.'],
   ['BEACON RESTORED', 'Astra is safe. Explore the world with your partners.'],
 ];
+const FIELD_GUIDE_ART = [
+  ['Ferribit Line · Ember', 'ferribit-line-ember.webp', 'Ferribit, Ferrigon, and Ferradrax — the scrap-built evolution line.'],
+  ['Ferribit Line · Cobalt', 'ferribit-line-cobalt.webp', 'An alternate color study for the magnetic metal creatures.'],
+  ['Nipkit Line', 'nipkit-line.webp', 'Nipkit, Nipclaw, and Nipreign — a mischievous dark-type line.'],
+  ['Fizzit Line', 'fizzit-line.webp', 'Fizzit grows into Blazzip, Voltrax, and Pyrovolt.'],
+  ['Ember Ninja Line', 'ember-ninja-line.webp', 'Scampik, Ninjaskorch, and Kageblaze.'],
+  ['Early Route Ninja Line', 'early-ninja-line.webp', 'Kunyuki, Shinobit, and Kagekung.'],
+  ['Tititoe Line', 'tititoe-line.webp', 'Tititoe, Tititide, Tititornado, and Tititan.'],
+];
+const CREATURE_PROFILES = {
+  Fizzit: { kind: 'ember', color: 0xe4512e, accent: 0xffc451, level: 1, size: 1 },
+  Blazzip: { kind: 'ember', color: 0xef582f, accent: 0xffc451, level: 16, size: 1.15 },
+  Voltrax: { kind: 'ember', color: 0xc84639, accent: 0xffd45d, level: 34, size: 1.34 },
+  Pyrovolt: { kind: 'ember', color: 0x9d3940, accent: 0xffed77, level: 50, size: 1.55 },
+  Nipkit: { kind: 'shadow', color: 0x484052, accent: 0xec89b7, level: 1, size: 0.86 },
+  Nipclaw: { kind: 'shadow', color: 0x39314e, accent: 0xc875e8, level: 18, size: 1.08 },
+  Nipreign: { kind: 'shadow', color: 0x292c42, accent: 0xc859cc, level: 36, size: 1.42 },
+  Ferribit: { kind: 'metal', color: 0x9aabb6, accent: 0xffad35, level: 1, size: 0.92 },
+  Ferrigon: { kind: 'metal', color: 0x778d9d, accent: 0xffb63e, level: 24, size: 1.2 },
+  Ferradrax: { kind: 'metal', color: 0x536b83, accent: 0xff9a35, level: 38, size: 1.5 },
+  Tititoe: { kind: 'bird', color: 0x62aee5, accent: 0xbcefff, level: 1, size: 0.88 },
+  Tititide: { kind: 'bird', color: 0x438fda, accent: 0x8de7f6, level: 16, size: 1.08 },
+  Tititornado: { kind: 'bird', color: 0x377bc4, accent: 0x9bf1fa, level: 32, size: 1.3 },
+  Tititan: { kind: 'bird', color: 0x4b7ba8, accent: 0xc4f7ff, level: 58, size: 1.6 },
+  Scampik: { kind: 'ninja', color: 0x393747, accent: 0xf36b43, level: 1, size: 0.9 },
+  Ninjaskorch: { kind: 'ninja', color: 0x33283a, accent: 0xff6740, level: 18, size: 1.15 },
+  Kageblaze: { kind: 'ninja', color: 0x252433, accent: 0xff7147, level: 36, size: 1.45 },
+  Kunyuki: { kind: 'ninja', color: 0x39455a, accent: 0xc9e4ff, level: 5, size: 0.9 },
+  Shinobit: { kind: 'ninja', color: 0x303b52, accent: 0x7cb9ee, level: 18, size: 1.17 },
+  Kagekung: { kind: 'ninja', color: 0x282e45, accent: 0x92a9f6, level: 35, size: 1.48 },
+};
 const state = {
   area: 0, questStep: 0, interior: 0, party: [{ name: 'Fizzit', type: 'Fire', level: 1, hp: 23, maxHp: 23, xp: 0 }],
   berries: 3, tonics: 2, coins: 20, battle: null, message: 'Your journey begins in Astra. Explore the trail and meet its Embermounds.',
@@ -214,17 +245,112 @@ function makeFizzit() {
 
 function makeCreature(name, type, parent, position) {
   const colors = { Fire: 0xeb6436, Dark: 0x735aab, Water: 0x5797d7, Metal: 0x9eabb0, Nature: 0x69ad61, Crown: 0xff9840 };
-  const color = colors[type] ?? 0xd18c45;
+  const profile = CREATURE_PROFILES[name] ?? {};
+  const color = profile.color ?? colors[type] ?? 0xd18c45;
+  const accent = profile.accent ?? (type === 'Water' ? 0xa6ecf5 : 0xffcf72);
+  const kind = profile.kind ?? (type === 'Water' ? 'bird' : type === 'Metal' ? 'metal' : type === 'Dark' ? 'shadow' : 'ember');
   const root = new THREE.Group(); root.position.set(...position); parent.add(root);
+  root.scale.setScalar(profile.size ?? 1);
   sphere(root, [0, 0.02, 0], [0.55, 0.02, 0.4], 0x526344, { transparent: true, opacity: 0.4 });
-  const body = sphere(root, [0, 0.52, 0], [0.52, 0.43, 0.52], color);
-  sphere(root, [0, 0.92, -0.12], [0.35, 0.3, 0.34], 0xffd26b);
-  sphere(root, [-0.12, 0.97, -0.4], [0.04, 0.05, 0.03], 0x161a20);
-  sphere(root, [0.12, 0.97, -0.4], [0.04, 0.05, 0.03], 0x161a20);
+  const bodySize = kind === 'bird' ? [0.46, 0.43, 0.58] : kind === 'ninja' ? [0.4, 0.52, 0.34] : kind === 'shadow' ? [0.58, 0.37, 0.72] : [0.52, 0.43, 0.52];
+  const body = sphere(root, [0, kind === 'ninja' ? 0.58 : 0.52, 0], bodySize, color, { roughness: kind === 'metal' ? 0.35 : 0.8, metalness: kind === 'metal' ? 0.62 : 0 });
+  const headPosition = kind === 'ninja' ? [0, 1.07, -0.13] : kind === 'bird' ? [0, 0.95, -0.28] : kind === 'shadow' ? [0, 0.88, -0.32] : [0, 0.92, -0.12];
+  const headSize = kind === 'bird' ? [0.37, 0.32, 0.39] : kind === 'ninja' ? [0.34, 0.3, 0.35] : [0.35, 0.3, 0.34];
+  sphere(root, headPosition, headSize, kind === 'bird' ? 0xf2f4e8 : color);
+  if (kind === 'bird') {
+    sphere(root, [0, 0.81, -0.55], [0.21, 0.19, 0.16], 0xf4f0df);
+    const beak = cone(root, [0, 0.87, -0.73], 0.13, 0.24, 0xf3a447, 5); beak.rotation.x = -Math.PI / 2;
+  } else if (kind === 'shadow') {
+    sphere(root, [0, 0.79, -0.59], [0.23, 0.15, 0.18], 0xe6d6df);
+  } else if (kind === 'ninja') {
+    box(root, [0, 1.01, -0.42], [0.56, 0.14, 0.12], color === 0x39455a ? 0x252d43 : 0x201f2b);
+    box(root, [0, 0.84, -0.37], [0.48, 0.09, 0.09], accent);
+    box(root, [0.25, 0.85, -0.22], [0.36, 0.07, 0.075], accent).rotation.y = -0.4;
+  } else {
+    sphere(root, [0, 0.8, -0.43], [0.28, 0.12, 0.14], accent);
+  }
+  const eyeColor = kind === 'shadow' || kind === 'ninja' ? accent : 0x18202a;
+  const eyeY = kind === 'ninja' ? 1.09 : 0.97;
+  const eyeZ = kind === 'ninja' ? -0.437 : kind === 'bird' ? -0.58 : kind === 'shadow' ? -0.59 : -0.4;
+  for (const side of [-1, 1]) {
+    sphere(root, [side * 0.13, eyeY, eyeZ], [0.075, 0.092, 0.045], eyeColor, { emissive: kind === 'shadow' || kind === 'ninja' ? eyeColor : 0x000000, emissiveIntensity: 0.16, roughness: 0.3 });
+    sphere(root, [side * 0.11, eyeY + 0.035, eyeZ - 0.038], [0.021, 0.025, 0.012], 0xffffff, { castShadow: false, roughness: 0.2 });
+  }
   const ears = [];
-  for (const x of [-0.22, 0.22]) { const ear = cone(root, [x, 1.26, -0.12], 0.13, 0.37, type === 'Water' ? 0x9ce3ee : 0xffad4e, 5); ears.push(ear); }
-  const tail = cone(root, [0.54, 0.48, 0.16], 0.15, 0.43, color, 6);
-  return { root, body, ears, tail, name, type, color };
+  if (kind !== 'bird') {
+    for (const side of [-1, 1]) {
+      const ear = cone(root, [side * 0.23, kind === 'ninja' ? 1.39 : 1.24, kind === 'ninja' ? -0.1 : -0.12], kind === 'shadow' ? 0.17 : 0.13, kind === 'shadow' ? 0.52 : 0.37, accent, 5);
+      ear.rotation.z = -side * 0.12; ears.push(ear);
+    }
+  } else {
+    const crest = cone(root, [0, 1.3, -0.24], 0.16, 0.42, accent, 5); crest.rotation.x = 0.18; ears.push(crest);
+  }
+
+  const tail = new THREE.Group(); tail.position.set(0.12, kind === 'ninja' ? 0.74 : 0.48, 0.35); root.add(tail);
+  const wings = [];
+  if (kind === 'bird') {
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Group(); wing.position.set(side * 0.34, 0.68, 0.03); root.add(wing); wings.push(wing);
+      sphere(wing, [side * 0.18, 0, 0], [0.34, 0.13, 0.24], color);
+      for (let feather = 0; feather < 3; feather++) {
+        const plume = sphere(wing, [side * (0.28 + feather * 0.07), -0.07 - feather * 0.035, -0.035], [0.19, 0.075, 0.13], accent);
+        plume.rotation.z = side * -0.35;
+      }
+    }
+    for (const side of [-1, 0, 1]) {
+      const feather = cone(tail, [side * 0.16, 0.22 + (side === 0 ? 0.12 : 0), 0.26], 0.11, 0.42, accent, 5);
+      feather.rotation.x = Math.PI * 0.78;
+    }
+    for (const side of [-1, 1]) sphere(root, [side * 0.18, 0.2, -0.02], [0.08, 0.2, 0.09], 0xe8aa58);
+  } else if (kind === 'metal') {
+    const ring = mesh(new THREE.TorusGeometry(0.3, 0.075, 8, 22), mat(accent, 0.34, { metalness: 0.72, emissive: 0x8a3b12, emissiveIntensity: 0.28 }), root, [0, 0.62, -0.42]);
+    ring.rotation.y = 0.12;
+    sphere(root, [0, 0.62, -0.5], [0.17, 0.17, 0.12], 0xffdc62, { emissive: 0xff9d27, emissiveIntensity: 0.9, roughness: 0.26 });
+    const magnetArms = [];
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group(); arm.position.set(side * 0.43, 0.74, 0); root.add(arm); magnetArms.push(arm);
+      box(arm, [side * 0.14, 0, 0], [0.3, 0.14, 0.18], 0x738697, { material: { metalness: 0.72, roughness: 0.3 } });
+      box(arm, [side * 0.3, 0, 0], [0.14, 0.21, 0.23], side < 0 ? 0x3f99e0 : 0xe05247, { material: { metalness: 0.42, roughness: 0.3 } });
+    }
+    tail.add(mesh(new THREE.TorusGeometry(0.2, 0.055, 7, 16), mat(0x7d91a1, 0.32, { metalness: 0.72 }), tail, [0.16, 0.22, 0.28]));
+    root.userData.magnetArms = magnetArms; root.userData.coreRing = ring;
+    for (const side of [-1, 1]) sphere(root, [side * 0.28, 0.22, 0.05], [0.13, 0.18, 0.17], 0x4e6070, { metalness: 0.55 });
+  } else if (kind === 'ninja') {
+    box(root, [0, 0.42, -0.2], [0.62, 0.11, 0.38], 0x282733);
+    for (const side of [-1, 1]) {
+      const arm = sphere(root, [side * 0.43, 0.65, -0.04], [0.16, 0.34, 0.18], color); arm.rotation.z = side * -0.4;
+      sphere(root, [side * 0.46, 0.28, 0.02], [0.15, 0.23, 0.16], 0x282733);
+    }
+    const scarf = box(tail, [0.1, 0.3, 0.28], [0.15, 0.08, 0.55], accent); scarf.rotation.x = -0.25;
+    cone(tail, [-0.12, 0.44, 0.48], 0.12, 0.6, accent, 5).rotation.x = Math.PI * 0.76;
+  } else {
+    sphere(root, [0, 0.48, 0.36], [0.24, 0.19, 0.34], color);
+    cone(tail, [0, 0.46, 0.55], 0.19, 0.62, color, 6).rotation.x = Math.PI * 0.78;
+    cone(tail, [0, 0.5, 0.58], 0.12, 0.48, accent, 6).rotation.x = Math.PI * 0.78;
+    for (const side of [-1, 1]) sphere(root, [side * 0.34, 0.2, 0.04], [0.13, 0.18, 0.17], color);
+  }
+  const baseY = position[1];
+  body.userData.baseScaleY = body.scale.y;
+  return { root, body, ears, tail, wings, name, type, color, accent, kind, baseY, phase: name.length * 0.73 };
+}
+
+function animateCreature(creature, now, delta, battle = false) {
+  if (!creature) return;
+  const phase = now * (battle ? 0.0048 : 0.0033) + creature.phase;
+  const bob = Math.sin(phase) * (battle ? 0.065 : 0.045);
+  creature.root.position.y = creature.baseY + bob;
+  creature.root.rotation.z = Math.sin(phase * 0.7) * (creature.kind === 'bird' ? 0.025 : 0.012);
+  creature.body.scale.y = creature.body.userData.baseScaleY * (1 + Math.sin(phase * 2) * 0.035);
+  creature.tail.rotation.x = Math.sin(phase * 1.4) * 0.16;
+  creature.tail.rotation.z = Math.sin(phase * 0.9) * 0.11;
+  creature.ears.forEach((ear, i) => { ear.rotation.z += Math.sin(phase * 1.3 + i) * delta * 0.24; });
+  creature.wings.forEach((wing, i) => { wing.rotation.z = (i === 0 ? -1 : 1) * (0.07 + Math.sin(phase * 2.3 + i) * 0.18); });
+  const targetYaw = Math.atan2(-(state.player.x - creature.root.position.x), -(state.player.z - creature.root.position.z));
+  if (Math.hypot(state.player.x - creature.root.position.x, state.player.z - creature.root.position.z) < 18) {
+    creature.root.rotation.y += angleDiff(targetYaw, creature.root.rotation.y) * Math.min(1, delta * (battle ? 5 : 2.2));
+  }
+  if (creature.root.userData.magnetArms) creature.root.userData.magnetArms.forEach((arm, i) => { arm.rotation.z = Math.sin(phase * 1.5 + i) * 0.22; });
+  if (creature.root.userData.coreRing) creature.root.userData.coreRing.rotation.z = Math.sin(phase * 0.8) * 0.12;
 }
 
 function buildHouse(x, z, wallColor, roofColor, isShop) {
@@ -394,12 +520,12 @@ function seeded(seed) {
 
 function startEncounter(name, type, boss = false, quest = false) {
   if (state.battle) return;
-  state.battle = { name, type, level: boss ? 5 : (name === 'Nipkit' ? 1 : 2), hp: 0, maxHp: 0, boss, quest };
+  state.battle = { name, type, level: boss ? 5 : (CREATURE_PROFILES[name]?.level ?? (name === 'Nipkit' ? 1 : 2)), hp: 0, maxHp: 0, boss, quest };
   state.battle.maxHp = 18 + state.battle.level * 5;
   state.battle.hp = state.battle.maxHp;
   state.guard = false;
   if (questCreature) questCreature.root.visible = false;
-  const forward = new THREE.Vector3(Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   const foeSpot = state.player.clone().addScaledVector(forward, 4.0);
   const allySpot = state.player.clone().addScaledVector(forward, 1.3);
   const battleGround = mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.18, 12), mat(boss ? 0x755344 : 0x64816e), worldRoot, [foeSpot.x, 0.02, foeSpot.z]);
@@ -636,6 +762,38 @@ function setMapOpen(open) {
   else $('#map-button').focus();
 }
 
+function buildFieldGuide() {
+  const grid = $('#guide-grid');
+  if (grid.childElementCount) return;
+  FIELD_GUIDE_ART.forEach(([title, file, caption]) => {
+    const entry = document.createElement('button');
+    entry.className = 'guide-entry'; entry.type = 'button';
+    const image = document.createElement('img');
+    image.src = `${import.meta.env.BASE_URL}field-guide/${file}`;
+    image.alt = `${title} concept art`; image.loading = 'lazy';
+    const heading = document.createElement('b'); heading.textContent = title.toUpperCase();
+    const description = document.createElement('small'); description.textContent = caption;
+    entry.append(image, heading, description);
+    entry.addEventListener('click', () => {
+      $('#guide-viewer-title').textContent = title;
+      $('#guide-viewer-image').src = image.src;
+      $('#guide-viewer-image').alt = `${title}: ${caption}`;
+      $('#guide-viewer-caption').textContent = caption;
+      $('#guide-viewer').hidden = false;
+      $('#guide-viewer-close').focus();
+    });
+    grid.append(entry);
+  });
+}
+
+function setGuideOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
+  if (open) buildFieldGuide();
+  $('#guide-modal').hidden = !open;
+  $('#guide-viewer').hidden = true;
+  if (open) $('#guide-close').focus(); else $('#guide-button').focus();
+}
+
 function setOnlineStatus(message) { $('#online-status').textContent = message; }
 function showRoomCode() {
   $('#active-room').hidden = !onlineSession.roomCode;
@@ -744,7 +902,7 @@ function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
   const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
     (keyDown.has('w') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
-  if (!$('#world-map').hidden) p1Input.set(0, 0);
+  if (!$('#world-map').hidden || !$('#guide-modal').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
     const target = new THREE.Vector3();
@@ -784,11 +942,11 @@ function updateActors(delta) {
       state.wildTravel = 0;
       if (state.wildCooldown <= 0 && Math.random() < 0.28) {
         const wilds = [
-          [['Mosslet', 'Nature'], ['Puffern', 'Wind'], ['Embermound', 'Fire']],
-          [['Nipkit', 'Dark'], ['Mosslet', 'Nature'], ['Fernhare', 'Nature']],
-          [['Tititoe', 'Water'], ['Puffern', 'Wind'], ['Reedling', 'Water']],
-          [['Ferribit', 'Metal'], ['Mosslet', 'Nature'], ['Glimmerbug', 'Light']],
-          [['Cindercub', 'Fire'], ['Puffern', 'Wind'], ['Ashwing', 'Fire']],
+          [['Mosslet', 'Nature'], ['Puffern', 'Wind'], ['Embermound', 'Fire'], ['Scampik', 'Fire'], ['Kunyuki', 'Fighting']],
+          [['Nipkit', 'Dark'], ['Nipclaw', 'Dark'], ['Nipreign', 'Dark'], ['Mosslet', 'Nature'], ['Fernhare', 'Nature'], ['Ninjaskorch', 'Fire'], ['Shinobit', 'Fighting']],
+          [['Tititoe', 'Water'], ['Tititide', 'Water'], ['Tititornado', 'Water'], ['Tititan', 'Water'], ['Puffern', 'Wind'], ['Reedling', 'Water']],
+          [['Ferribit', 'Metal'], ['Ferrigon', 'Metal'], ['Ferradrax', 'Metal'], ['Kagekung', 'Fighting'], ['Mosslet', 'Nature'], ['Glimmerbug', 'Light']],
+          [['Cindercub', 'Fire'], ['Puffern', 'Wind'], ['Ashwing', 'Fire'], ['Blazzip', 'Fire'], ['Voltrax', 'Fire'], ['Pyrovolt', 'Fire'], ['Kageblaze', 'Fire']],
         ][state.area];
         const [name, type] = wilds[Math.floor(Math.random() * wilds.length)];
         state.wildCooldown = 12;
@@ -875,19 +1033,8 @@ function frame(now) {
   }
   if (!state.battle) updateActors(delta);
   else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); }
-  if (questCreature) {
-    const bob = Math.sin(now * 0.004) * 0.09;
-    questCreature.root.position.y = bob;
-    questCreature.body.scale.y = 0.43 + Math.sin(now * 0.003) * 0.02;
-    questCreature.tail.rotation.x = Math.sin(now * 0.006) * 0.24;
-    questCreature.ears.forEach((ear, i) => { ear.rotation.z = Math.sin(now * 0.004 + i) * 0.08; });
-  }
-  if (battleCreature) {
-    battleCreature.root.position.y = 0.2 + Math.sin(now * 0.004) * 0.08;
-    battleCreature.body.scale.y = 0.43 + Math.sin(now * 0.003) * 0.025;
-    battleCreature.tail.rotation.x = Math.sin(now * 0.006) * 0.23;
-    battleCreature.ears.forEach((ear, i) => { ear.rotation.z = Math.sin(now * 0.004 + i) * 0.07; });
-  }
+  animateCreature(questCreature, now, delta);
+  animateCreature(battleCreature, now, delta, true);
   worldRoot.children.forEach((object) => {
     if (object.userData.mote !== undefined) object.position.y += Math.sin(now * 0.001 + object.userData.mote) * 0.0007;
   });
@@ -909,6 +1056,13 @@ function frame(now) {
 }
 
 function processPressedKeys() {
+  if (!$('#guide-modal').hidden) {
+    if (pressed.delete('escape')) {
+      if (!$('#guide-viewer').hidden) $('#guide-viewer').hidden = true;
+      else setGuideOpen(false);
+    }
+    return;
+  }
   if (!$('#world-map').hidden) {
     if (pressed.delete('m') || pressed.delete('escape')) setMapOpen(false);
     return;
@@ -976,6 +1130,11 @@ $('#start-button').addEventListener('click', startGame);
 $('#map-button').addEventListener('click', () => setMapOpen(true));
 $('#map-close').addEventListener('click', () => setMapOpen(false));
 $('#world-map').addEventListener('click', (event) => { if (event.target === $('#world-map')) setMapOpen(false); });
+$('#guide-button').addEventListener('click', () => setGuideOpen(true));
+$('#guide-close').addEventListener('click', () => setGuideOpen(false));
+$('#guide-modal').addEventListener('click', (event) => { if (event.target === $('#guide-modal')) setGuideOpen(false); });
+$('#guide-viewer-close').addEventListener('click', () => { $('#guide-viewer').hidden = true; });
+$('#guide-viewer').addEventListener('click', (event) => { if (event.target === $('#guide-viewer')) $('#guide-viewer').hidden = true; });
 $('#online-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#online-close').addEventListener('click', () => { $('#online-modal').hidden = true; });
 $('#host-room').addEventListener('click', () => connectOnline('host'));
@@ -1076,4 +1235,3 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(innerWidth, innerHeight);
 });
-
