@@ -13,7 +13,7 @@
 
       <header class="topbar">
         <div class="brand-lockup"><span class="brand-mark">E</span><div><b>EMBERBOUND</b><small>ASTRA ADVENTURE</small></div></div>
-        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="map-button" class="online-button map-button" aria-haspopup="dialog" aria-controls="world-map">MAP <kbd>M</kbd></button><button id="guide-button" class="online-button"><span class="guide-label-long">FIELD GUIDE</span><span class="guide-label-short">GUIDE</span></button><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
+        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="party-button" class="online-button">PARTY <kbd>Tab</kbd></button><button id="map-button" class="online-button map-button" aria-haspopup="dialog" aria-controls="world-map">MAP <kbd>M</kbd></button><button id="guide-button" class="online-button"><span class="guide-label-long">FIELD GUIDE</span><span class="guide-label-short">GUIDE</span></button><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
       </header>
 
       <section class="hud-top" aria-live="polite">
@@ -42,6 +42,13 @@
       <section id="guide-viewer" class="guide-viewer" hidden aria-label="Artwork viewer" aria-modal="true" role="dialog" aria-labelledby="guide-viewer-title">
         <button id="guide-viewer-close" class="close-help" aria-label="Close artwork">×</button>
         <h2 id="guide-viewer-title"></h2><img id="guide-viewer-image" alt="" /><p id="guide-viewer-caption"></p>
+      </section>
+
+      <section id="party-modal" class="map-overlay" hidden aria-label="Your creature team" aria-modal="true" role="dialog" aria-labelledby="party-title">
+        <div class="map-card glass-card party-card">
+          <header class="map-header"><div><div class="card-kicker"><span class="spark">✦</span> TEAM & TRAINING</div><h2 id="party-title">Your partners</h2><p>Choose your lead partner. Up to six can travel with you.</p></div><button id="party-close" class="close-help" aria-label="Close party">×</button></header>
+          <div id="party-list" class="party-list"></div>
+        </div>
       </section>
 
       <div class="location-chip"><span class="location-pin">◆</span><span id="location-name">EMBERFIELD</span><span class="chip-separator">/</span><span id="location-weather">SUNNY CLEARING</span></div>
@@ -93,11 +100,14 @@
       <section id="battle-panel" class="battle-panel glass-card" hidden aria-live="polite">
         <div class="battle-top"><div><div class="card-kicker"><span class="battle-dot"></span> WILD ENCOUNTER</div><b id="enemy-name">NIPKIT</b><small id="enemy-level">DARK · LV 1</small></div><div class="enemy-hp-wrap"><div class="hp-caption">FOE HP</div><div class="hp-track"><i id="enemy-hp-bar"></i></div><small id="enemy-hp">23 / 23</small></div></div>
         <div class="battle-actions">
-          <button data-action="attack" class="battle-button hotkey"><span>01</span> SPARK SPIT <kbd>1</kbd></button>
-          <button data-action="special" class="battle-button hotkey"><span>02</span> FLARE DASH <kbd>2</kbd></button>
+          <button data-action="move" data-move="0" class="battle-button hotkey"><span>01</span> SPARK SPIT <kbd>1</kbd></button>
+          <button data-action="move" data-move="1" class="battle-button hotkey"><span>02</span> FLARE DASH <kbd>2</kbd></button>
+          <button data-action="move" data-move="2" class="battle-button hotkey"><span>03</span> EMBER ARC <kbd>3</kbd></button>
+          <button data-action="move" data-move="3" class="battle-button hotkey"><span>04</span> QUICK POUNCE <kbd>4</kbd></button>
           <button data-action="guard" class="battle-button hotkey"><span>◈</span> GUARD <kbd>G</kbd></button>
           <button data-action="capture" class="battle-button catch hotkey"><span>✦</span> BEFRIEND <kbd>C</kbd></button>
           <button data-action="run" class="battle-button quiet hotkey"><span>↗</span> RETREAT <kbd>R</kbd></button>
+          <button data-action="party" class="battle-button hotkey"><span>♧</span> SWITCH <kbd>TAB</kbd></button>
         </div>
         <div class="battle-coop-hint">YOUR FRIEND IS EXPLORING ASTRA WITH YOU</div>
       </section>
@@ -109,7 +119,7 @@
 
       <aside id="help-popover" class="help-popover glass-card" hidden>
         <button id="close-help" class="close-help" aria-label="Close controls">×</button><div class="card-kicker">HOW TO PLAY</div>
-        <div class="help-grid"><b>PLAYER</b><span>W A S D move · Space jump · Shift crouch · E interact</span><b>MAP</b><span>Press M to open Astra’s map · Esc closes it</span><b>ONLINE</b><span>Open ONLINE PLAY, host a room, then share its code</span><b>CAMERA</b><span>Right-click to lock the mouse · move to look · Esc unlocks · scroll to zoom</span><b>VIEW</b><span>F5 first person · F6 reset camera</span><b>MOBILE</b><span>Left stick moves · JUMP and CROUCH buttons</span></div>
+        <div class="help-grid"><b>PLAYER</b><span>W A S D move · Space jump · Shift crouch · E interact</span><b>BATTLE</b><span>1–4 moves · G guard · C befriend · R retreat · Tab switch partner</span><b>TEAM</b><span>Open PARTY to change your lead or swap a reserve partner into your six</span><b>MAP</b><span>Press M to open Astra’s map · Esc closes it</span><b>ONLINE</b><span>Open ONLINE PLAY, host a room, then share its code</span><b>CAMERA</b><span>Right-click to lock the mouse · move to look · Esc unlocks · scroll to zoom</span><b>VIEW</b><span>F5 first person · F6 reset camera</span><b>MOBILE</b><span>Left stick moves · JUMP and CROUCH buttons · battle controls appear in encounters</span></div>
       </aside>
 
       <section id="online-modal" class="online-modal" hidden aria-label="Online multiplayer room">
@@ -131,7 +141,7 @@
         <div class="mobile-buttons"><button data-mobile="tonic" class="mobile-action tonic">TONIC</button><button data-mobile="berry" class="mobile-action berry">BERRY</button><button data-mobile="interact" class="mobile-action interact">ACTION</button><button data-mobile="jump" class="mobile-action">JUMP</button><button data-mobile="crouch" class="mobile-action">CROUCH</button></div>
       </nav>
       <nav id="mobile-battle-controls" class="mobile-battle-controls" aria-label="Touch battle controls" hidden>
-        <button data-action="attack" class="mobile-action hotkey">SPARK</button><button data-action="special" class="mobile-action hotkey">FLARE</button><button data-action="guard" class="mobile-action hotkey">GUARD</button><button data-action="capture" class="mobile-action hotkey">CATCH</button><button data-action="run" class="mobile-action hotkey">RUN</button>
+        <button data-action="move" data-move="0" class="mobile-action hotkey">MOVE 1</button><button data-action="move" data-move="1" class="mobile-action hotkey">MOVE 2</button><button data-action="move" data-move="2" class="mobile-action hotkey">MOVE 3</button><button data-action="move" data-move="3" class="mobile-action hotkey">MOVE 4</button><button data-action="guard" class="mobile-action hotkey">GUARD</button><button data-action="capture" class="mobile-action hotkey">CATCH</button><button data-action="run" class="mobile-action hotkey">RUN</button><button data-action="party" class="mobile-action hotkey">SWITCH</button>
       </nav>
       <div id="toast" class="toast" role="status"></div>
     </main>

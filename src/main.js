@@ -44,8 +44,27 @@ const CREATURE_PROFILES = {
   Shinobit: { kind: 'ninja', color: 0x303b52, accent: 0x7cb9ee, level: 18, size: 1.17 },
   Kagekung: { kind: 'ninja', color: 0x282e45, accent: 0x92a9f6, level: 35, size: 1.48 },
 };
+const EVOLUTION_LINES = [
+  [['Fizzit', 1], ['Blazzip', 16], ['Voltrax', 34], ['Pyrovolt', 50]],
+  [['Nipkit', 1], ['Nipclaw', 18], ['Nipreign', 36]],
+  [['Ferribit', 1], ['Ferrigon', 24], ['Ferradrax', 38]],
+  [['Tititoe', 1], ['Tititide', 16], ['Tititornado', 32], ['Tititan', 58]],
+  [['Scampik', 1], ['Ninjaskorch', 18], ['Kageblaze', 36]],
+  [['Kunyuki', 5], ['Shinobit', 18], ['Kagekung', 35]],
+];
+const TYPE_ADVANTAGE = { Fire: ['Nature', 'Dark'], Water: ['Fire', 'Fire'], Nature: ['Water', 'Metal'], Metal: ['Dark', 'Water'], Dark: ['Nature', 'Light'], Fighting: ['Dark', 'Metal'], Light: ['Dark'], Wind: ['Nature'] };
+const TYPE_RESIST = { Fire: ['Water'], Water: ['Nature'], Nature: ['Fire'], Metal: ['Fire', 'Fighting'], Dark: ['Fighting'], Fighting: ['Wind'], Wind: ['Metal'] };
+const MOVE_SETS = {
+  Fire: [['Spark Spit', 1, 16], ['Flame Dash', 1, 21], ['Cinder Ring', 1, 15], ['Meteor Pounce', 1, 24]],
+  Water: [['Bubble Burst', 2, 15], ['Ripple Kick', 2, 20], ['Tidal Spin', 2, 17], ['Chorus Wave', 2, 24]],
+  Dark: [['Shadow Sneak', 3, 14], ['Night Swipe', 3, 19], ['Mischief Feint', 3, 16], ['Umbral Pounce', 3, 23]],
+  Metal: [['Gear Bash', 4, 17], ['Magnet Rush', 4, 20], ['Scrap Shield', 4, 15], ['Overclock', 4, 25]],
+  Nature: [['Vine Flick', 5, 16], ['Leaf Whirl', 5, 20], ['Pollen Puff', 5, 15], ['Wild Bloom', 5, 24]],
+  Fighting: [['Quick Jab', 6, 16], ['Shadow Palm', 6, 20], ['Feint Step', 6, 14], ['Hundred Fists', 6, 25]],
+  Wind: [['Gust Peck', 7, 15], ['Feather Rush', 7, 20], ['Tailwind', 7, 17], ['Sky Spiral', 7, 24]],
+};
 const state = {
-  area: 0, questStep: 0, interior: 0, party: [{ name: 'Fizzit', type: 'Fire', level: 1, hp: 23, maxHp: 23, xp: 0 }],
+  area: 0, questStep: 0, interior: 0, party: [{ name: 'Fizzit', type: 'Fire', level: 1, hp: 23, maxHp: 23, xp: 0, status: '' }], box: [],
   berries: 3, tonics: 2, coins: 20, battle: null, message: 'Your journey begins in Astra. Explore the trail and meet its Embermounds.',
   player: new THREE.Vector3(0, 0, 2), player2: new THREE.Vector3(1.25, 0, 3.1), velocity: new THREE.Vector3(), velocity2: new THREE.Vector3(),
   yaw: 0, pitch: 0.42, distance: 16, firstPerson: false, running: false, walkPhase: 0, walkPhase2: 0,
@@ -92,8 +111,8 @@ if (renderer) {
   playerOne = makeAdventurer(0x45678f, 0xc95032);
   playerTwo = makeAdventurer(0x438271, 0x39a99b);
   playerTwo.root.visible = false;
-  companion = makeFizzit();
-  actorRoot.add(playerOne.root, playerTwo.root, companion.root);
+  companion = makeCreature(state.party[0].name, state.party[0].type, actorRoot, [0, 0, 0]);
+  actorRoot.add(playerOne.root, playerTwo.root);
   rebuildWorld();
   updateInterface();
   requestAnimationFrame(frame);
@@ -600,24 +619,73 @@ function nearbyBuilding(position) {
 }
 function near(a, b, distance) { return Math.hypot(a.x - b.x, a.z - b.z) < distance; }
 
-function attack(move, player2Turn = false) {
+function movesFor(creature) { return MOVE_SETS[creature.type] ?? MOVE_SETS.Fire; }
+function awardXp(creature, amount) {
+  creature.xp = (creature.xp || 0) + amount;
+  const messages = [];
+  while (creature.level < 100 && creature.xp >= creature.level * 5) {
+    creature.xp -= creature.level * 5;
+    creature.level++;
+    creature.maxHp += 4; creature.hp = Math.min(creature.maxHp, creature.hp + 4);
+    messages.push(`${creature.name} reached Lv. ${creature.level}`);
+    const line = EVOLUTION_LINES.find(entries => entries.some(([name]) => name === creature.name));
+    const current = line?.findIndex(([name]) => name === creature.name) ?? -1;
+    const next = line?.[current + 1];
+    if (next && creature.level >= next[1]) {
+      const oldName = creature.name; creature.name = next[0];
+      creature.type = CREATURE_PROFILES[creature.name]?.kind === 'metal' ? 'Metal' : CREATURE_PROFILES[creature.name]?.kind === 'bird' ? 'Water' : CREATURE_PROFILES[creature.name]?.kind === 'shadow' ? 'Dark' : CREATURE_PROFILES[creature.name]?.kind === 'ninja' ? (['Kunyuki','Shinobit','Kagekung'].includes(creature.name) ? 'Fighting' : 'Fire') : 'Fire';
+      if (creature === state.party[0]) syncCompanion();
+      messages.push(`${oldName} evolved into ${creature.name}!`);
+    }
+  }
+  return messages;
+}
+function typeMultiplier(moveType, targetType) {
+  if (TYPE_ADVANTAGE[moveType]?.includes(targetType)) return 1.6;
+  if (TYPE_RESIST[moveType]?.includes(targetType)) return 0.65;
+  return 1;
+}
+function attack(moveIndex, player2Turn = false) {
   if (!state.battle) return;
   const lead = state.party[0];
-  const damage = Math.max(3, lead.level * 2 + (move === 0 ? 4 : 2) + Math.floor(Math.random() * 4));
-  state.battle.hp -= damage; lead.xp += 3;
-  state.message = `${player2Turn ? 'Player 2 helps! ' : ''}${lead.name} uses ${move === 0 ? 'Spark Spit' : 'Flare Dash'} for ${damage} damage!`;
-  chirp(move === 0 ? 650 : 810, 0.13);
-  updateInterface(); showMessage(state.message, 1700);
+  if (!lead || lead.hp <= 0) return setMessage('Choose a healthy partner in your PARTY.');
+  const move = movesFor(lead)[moveIndex] ?? movesFor(lead)[0];
+  const [moveName, moveType, power] = move;
+  let multiplier = typeMultiplier(moveType, state.battle.type);
+  if (moveType === lead.type) multiplier *= 1.2;
+  const critical = Math.random() < 0.08 ? 1.5 : 1;
+  const damage = Math.max(1, Math.floor((power + lead.level * 0.8 + Math.random() * 5) * multiplier * critical));
+  state.battle.hp -= damage;
+  const xpMessages = awardXp(lead, 3 + Math.floor(state.battle.level / 3));
+  const effectiveness = multiplier >= 1.6 ? ' It is super effective!' : multiplier <= 0.65 ? ' The foe resists the move.' : '';
+  state.message = `${player2Turn ? 'Player 2 helps! ' : ''}${lead.name} uses ${moveName} for ${damage} damage.${critical > 1 ? ' Critical hit!' : ''}${effectiveness} ${xpMessages.join('. ')}`.trim();
+  if (Math.random() < 0.16 && !state.battle.status) { state.battle.status = moveType === 'Fire' ? 'scorched' : moveType === 'Dark' ? 'shaken' : moveType === 'Water' ? 'soaked' : ''; if (state.battle.status) state.message += ` The foe is ${state.battle.status}!`; }
+  chirp(620 + moveIndex * 90, 0.13);
+  updateInterface(); showMessage(state.message, 2100);
   if (state.battle.hp <= 0) { victory(); return; }
   enemyTurn();
 }
 function enemyTurn() {
   if (!state.battle) return;
-  const lead = state.party[0];
-  const base = Math.max(1, state.battle.level * 2 + Math.floor(Math.random() * 4) - (state.guard ? 4 : 0));
-  lead.hp = Math.max(1, lead.hp - base);
+  let lead = state.party[0];
+  if (!lead) return;
+  if (lead.status === 'scorched') { lead.hp = Math.max(0, lead.hp - Math.max(1, Math.floor(lead.maxHp * 0.04))); state.message += ` ${lead.name} takes scorch damage.`; }
+  if (lead.hp === 0) {
+    const next = state.party.findIndex((creature, index) => index > 0 && creature.hp > 0);
+    if (next >= 0) { const [switching] = state.party.splice(next, 1); state.party.unshift(switching); lead = switching; syncCompanion(); state.message += ` ${switching.name} steps in!`; }
+    else { state.message += ' Your team needs a rest at home.'; state.battle = null; state.coins = Math.max(0, state.coins - 5); state.party.forEach(creature => { creature.hp = Math.max(1, Math.ceil(creature.maxHp * 0.25)); }); rebuildWorld(); updateInterface(); showMessage(state.message, 2400); return; }
+  }
+  const base = Math.max(1, Math.floor(state.battle.level * 1.5 + Math.random() * 5 + (lead.status === 'shaken' ? 2 : 0)) - (state.guard ? 5 : 0));
+  lead.hp = Math.max(0, lead.hp - base);
   state.guard = false;
   state.message += ` ${state.battle.name} hits back for ${base}.`;
+  if (Math.random() < 0.08 && !lead.status) { lead.status = state.battle.type === 'Fire' ? 'scorched' : 'shaken'; state.message += ` ${lead.name} is ${lead.status}!`; }
+  if (lead.hp === 0) {
+    const next = state.party.findIndex((creature, index) => index > 0 && creature.hp > 0);
+    if (next >= 0) { const [switching] = state.party.splice(next, 1); state.party.unshift(switching); syncCompanion(); state.message += ` ${switching.name} steps in!`; }
+    else { state.message += ' Your team needs a rest at home.'; state.battle = null; state.coins = Math.max(0, state.coins - 5); state.party.forEach(creature => { creature.hp = Math.max(1, Math.ceil(creature.maxHp * 0.25)); }); rebuildWorld(); }
+  }
+  if (state.battle?.status === 'scorched' || state.battle?.status === 'shaken') { state.battle.hp -= Math.max(1, Math.floor(state.battle.maxHp * 0.04)); state.message += ' The foe suffers from its condition.'; if (state.battle.hp <= 0) return victory(); }
   updateInterface(); showMessage(state.message, 2200);
 }
 function guard() {
@@ -626,9 +694,11 @@ function guard() {
 }
 function capture() {
   if (!state.battle || state.battle.boss) return;
-  if (state.battle.hp <= state.battle.maxHp * 0.65) {
+  const catchChance = Math.min(0.9, 0.12 + (1 - state.battle.hp / state.battle.maxHp) * 0.9);
+  if (Math.random() < catchChance) {
     const caught = state.battle;
-    if (state.party.length < 5) state.party.push({ name: caught.name, type: caught.type, level: caught.level, hp: caught.maxHp, maxHp: caught.maxHp, xp: 0 });
+    const newPartner = { name: caught.name, type: caught.type, level: caught.level, hp: caught.maxHp, maxHp: caught.maxHp, xp: 0, status: '' };
+    if (state.party.length < 6) state.party.push(newPartner); else state.box.push(newPartner);
     state.coins += 4;
     const completedStep = state.questStep;
     if (caught.quest) state.questStep = Math.min(4, state.questStep + 1);
@@ -638,22 +708,22 @@ function capture() {
     if (caught.quest && completedStep === 1) state.tonics++;
     state.battle = null;
     const questTitle = ['THE LITTLE THIEF', 'THREE NOTES', 'THE SCRAP BEAST'][completedStep];
-    state.message = caught.quest ? (completedStep < 3 ? `${caught.name} joined your team! Quest complete: ${questTitle}. +${reward} coins.` : `${caught.name} joins the celebration!`) : `${caught.name} joined your team! Keep exploring Astra.`;
+    state.message = caught.quest ? (completedStep < 3 ? `${caught.name} joined your team! Quest complete: ${questTitle}. +${reward} coins.` : `${caught.name} joins the celebration!`) : `${caught.name} ${state.party.includes(newPartner) ? 'joined your team' : 'was sent to your reserve'}! Keep exploring Astra.`;
     if (caught.quest && completedStep === 0) state.message += ' You found a berry.';
     if (caught.quest && completedStep === 1) state.message += ' You found a tonic.';
     chirp(920, 0.22); updateInterface(); rebuildWorld(); showMessage(state.message, 3800); saveGame();
   } else {
-    state.message = 'The Embermound is still too strong to befriend. Weaken it first.';
+    state.message = 'It broke free! Lower its HP and try to befriend it again.';
     updateInterface(); showMessage(state.message, 1800); enemyTurn();
   }
 }
 function victory() {
   const boss = state.battle.boss;
   state.coins += boss ? 40 : 4;
-  state.party[0].xp += 8;
+  const trainingMessages = awardXp(state.party[0], 8 + Math.floor(state.battle.level / 2));
   state.battle = null;
   if (boss) { state.questStep = 4; state.message = 'Victory! Astra’s beacon shines again. You saved the summit!'; chirp(1020, 0.4); }
-  else state.message = 'Victory! Your partner earns XP and you find 4 coins.';
+  else state.message = `Victory! ${trainingMessages.join('. ') || `${state.party[0].name} gains experience.`} You find 4 coins.`;
   updateInterface(); rebuildWorld(); showMessage(state.message, 4200); saveGame();
 }
 function retreat() {
@@ -668,12 +738,12 @@ function useBerry() {
 function useTonic() {
   if (state.interior === 2) return restAtHome();
   if (!state.tonics) return setMessage('You are out of tonics. Visit the shop to buy one.');
-  state.tonics--; state.party[0].hp = Math.min(state.party[0].maxHp, state.party[0].hp + 24);
-  updateInterface(); setMessage('A tonic restores up to 24 HP.');
+  state.tonics--; state.party[0].hp = Math.min(state.party[0].maxHp, state.party[0].hp + 24); state.party[0].status = '';
+  updateInterface(); setMessage('A tonic restores up to 24 HP and clears conditions.');
 }
 function restAtHome() {
   if (state.interior !== 2) return useTonic();
-  state.party.forEach((beast) => { beast.hp = beast.maxHp; });
+  [...state.party, ...state.box].forEach((beast) => { beast.hp = beast.maxHp; beast.status = ''; });
   updateInterface(); setMessage('You rested at home. Your whole party is fully healed.'); chirp(660, 0.16);
 }
 function buy(item) {
@@ -683,6 +753,45 @@ function buy(item) {
   state.coins -= cost;
   if (item === 'berry') state.berries++; else state.tonics++;
   updateInterface(); setMessage(`You bought a ${item} for ${cost} coins.`); chirp(780, 0.09);
+}
+
+function setPartyOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
+  $('#party-modal').hidden = !open;
+  if (open) renderPartyList(); else $('#party-button').focus();
+}
+function syncCompanion() {
+  if (!companion || companion.name === state.party[0].name) return;
+  const previous = companion.root; previous.removeFromParent(); disposeGroup(previous);
+  companion = makeCreature(state.party[0].name, state.party[0].type, actorRoot, [0, 0, 0]);
+}
+function renderPartyList() {
+  const list = $('#party-list'); list.replaceChildren();
+  const addMember = (creature, index, reserve = false) => {
+    const card = document.createElement('article'); card.className = 'party-member';
+    const name = document.createElement('b'); name.textContent = `${reserve ? 'RESERVE · ' : index === 0 ? 'LEAD · ' : ''}${creature.name}`;
+    const stats = document.createElement('small'); stats.textContent = `${creature.type} · LV ${creature.level} · HP ${creature.hp}/${creature.maxHp}${creature.status ? ` · ${creature.status.toUpperCase()}` : ''}`;
+    const button = document.createElement('button'); button.textContent = reserve ? 'SWAP IN' : index === 0 ? 'LEAD' : 'MAKE LEAD';
+    button.disabled = (!reserve && index === 0) || (state.battle && creature.hp <= 0);
+    button.addEventListener('click', () => choosePartyMember(index, reserve));
+    const bar = document.createElement('div'); bar.className = 'hp-track';
+    const fill = document.createElement('i'); fill.style.width = `${Math.max(0, creature.hp / creature.maxHp * 100)}%`; bar.append(fill);
+    const xp = document.createElement('small'); xp.className = 'xp-line'; xp.textContent = `XP ${creature.xp || 0} / ${creature.level * 5} · ${movesFor(creature).map(move => move[0]).join(' / ')}`;
+    card.append(name, stats, button, bar, xp); list.append(card);
+  };
+  state.party.forEach((creature, index) => addMember(creature, index));
+  state.box.forEach((creature, index) => addMember(creature, index, true));
+}
+function choosePartyMember(index, reserve = false) {
+  if (reserve) {
+    if (state.battle && state.box[index].hp <= 0) return setMessage('That partner needs healing before it can battle.');
+    const newcomer = state.box.splice(index, 1)[0]; state.box.push(state.party.shift()); state.party.unshift(newcomer);
+  } else if (index > 0) {
+    if (state.battle && state.party[index].hp <= 0) return setMessage('That partner needs healing before it can battle.');
+    const [selected] = state.party.splice(index, 1); state.party.unshift(selected);
+  }
+  syncCompanion(); setPartyOpen(false); updateInterface(); saveGame();
+  if (state.battle) enemyTurn(); else showToast(`${state.party[0].name.toUpperCase()} IS LEADING`);
 }
 
 function updateInterface() {
@@ -706,15 +815,22 @@ function updateInterface() {
   if (state.battle) {
     const enemy = state.battle;
     $('#enemy-name').textContent = enemy.name.toUpperCase();
-    $('#enemy-level').textContent = `${enemy.type.toUpperCase()} · LV ${enemy.level}`;
+    $('#enemy-level').textContent = `${enemy.type.toUpperCase()} · LV ${enemy.level}${enemy.status ? ` · ${enemy.status.toUpperCase()}` : ''}`;
     $('#enemy-hp').textContent = `${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
     $('#enemy-hp-bar').style.width = `${Math.max(0, 100 * enemy.hp / enemy.maxHp)}%`;
+    const moves = movesFor(state.party[0]);
+    document.querySelectorAll('[data-action="move"]').forEach(button => {
+      const index = Number(button.dataset.move), move = moves[index];
+      if (button.querySelector('kbd')) button.childNodes[1].textContent = ` ${move[0].toUpperCase()} `;
+      else button.textContent = move[0].toUpperCase();
+    });
   }
+  if (!$('#party-modal').hidden) renderPartyList();
   const mobileBattle = $('#mobile-battle-controls');
   mobileBattle.hidden = !state.battle;
   $('#mobile-controls').style.display = !state.started || state.battle ? 'none' : '';
   const building = nearbyBuilding(state.player);
-  const controls = state.interior === 1 ? '1 BUY BERRY · 2 BUY TONIC · E EXIT' : state.interior === 2 ? 'R REST AND HEAL · E EXIT' : state.battle ? '1 ATTACK · 2 SPECIAL · G GUARD · C BEFRIEND · R RETREAT' : 'WASD MOVE · SPACE JUMP · SHIFT CROUCH · E EXPLORE';
+  const controls = state.interior === 1 ? '1 BUY BERRY · 2 BUY TONIC · E EXIT' : state.interior === 2 ? 'R REST AND HEAL · E EXIT' : state.battle ? '1–4 MOVES · G GUARD · C BEFRIEND · TAB SWITCH · R RETREAT' : 'WASD MOVE · SPACE JUMP · SHIFT CROUCH · E EXPLORE';
   $('#controls-copy').innerHTML = controls.replaceAll(' · ', ' <b>·</b> ');
   $('#connection-pill').innerHTML = state.battle ? '<i></i> IN BATTLE' : state.interior ? '<i></i> ' + (state.interior === 1 ? 'EMBERFIELD SHOP' : 'YOUR HOUSE') : onlineSession.peerPresent ? '<i></i> ONLINE · 2 PLAYERS' : onlineSession.roomCode ? '<i></i> ONLINE · WAITING' : '<i></i> OFFLINE';
   $('#connection-pill').classList.toggle('in-battle', Boolean(state.battle));
@@ -902,7 +1018,7 @@ function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
   const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
     (keyDown.has('w') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
-  if (!$('#world-map').hidden || !$('#guide-modal').hidden) p1Input.set(0, 0);
+  if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
     const target = new THREE.Vector3();
@@ -927,6 +1043,7 @@ function updateActors(delta) {
   };
   const old1 = new THREE.Vector3();
   const moving1 = applyMove(p1Input, state.player, state.velocity, 4.25, old1, playerOne);
+  syncCompanion();
   let moving2 = 0;
   if (onlineSession.peerPresent && onlineSession.peerTarget) {
     const previousPeerPosition = state.player2.clone();
@@ -963,10 +1080,7 @@ function updateActors(delta) {
   const forward = new THREE.Vector3(Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   const right = new THREE.Vector3(Math.cos(state.yaw), 0, Math.sin(state.yaw));
   companion.root.position.copy(state.player).addScaledVector(forward, 1.3).addScaledVector(right, 0.85);
-  companion.body.position.y = 0.035 + Math.sin(performance.now() * 0.004) * 0.045;
-  companionTail.rotation.x = Math.sin(performance.now() * 0.005) * 0.18;
-  companionTail.rotation.z = Math.sin(performance.now() * 0.004) * 0.18;
-  companionEars.forEach((ear, i) => { ear.rotation.z = Math.sin(performance.now() * 0.003 + i) * 0.035; });
+  animateCreature(companion, performance.now(), delta);
 }
 
 function animateAdventurer(actor, position, speed, phase, delta) {
@@ -1032,7 +1146,7 @@ function frame(now) {
     }
   }
   if (!state.battle) updateActors(delta);
-  else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); }
+  else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); animateCreature(companion, now, delta, true); }
   animateCreature(questCreature, now, delta);
   animateCreature(battleCreature, now, delta, true);
   worldRoot.children.forEach((object) => {
@@ -1056,6 +1170,10 @@ function frame(now) {
 }
 
 function processPressedKeys() {
+  if (!$('#party-modal').hidden) {
+    if (pressed.delete('escape') || pressed.delete('tab')) setPartyOpen(false);
+    return;
+  }
   if (!$('#guide-modal').hidden) {
     if (pressed.delete('escape')) {
       if (!$('#guide-viewer').hidden) $('#guide-viewer').hidden = true;
@@ -1068,24 +1186,27 @@ function processPressedKeys() {
     return;
   }
   if (pressed.delete('m')) { setMapOpen(true); return; }
+  if (pressed.delete('tab')) { setPartyOpen(true); return; }
   if (pressed.delete('e')) interact();
   if (pressed.delete(' ') && !state.battle && state.jumpY[0] === 0) state.jumpV[0] = 6.4;
   if (pressed.delete('f5')) { state.firstPerson = !state.firstPerson; playerOne.root.visible = !state.firstPerson; state.pitch = state.firstPerson ? 0 : 0.42; showToast(state.firstPerson ? 'FIRST PERSON' : 'THIRD PERSON'); }
   if (pressed.delete('f6')) { state.yaw = 0; state.pitch = 0.42; state.distance = 16; showToast('CAMERA RESET'); }
   if (pressed.delete('1')) state.battle ? attack(0) : state.interior === 1 ? buy('berry') : useBerry();
   if (pressed.delete('2')) state.battle ? attack(1) : state.interior === 1 ? buy('tonic') : useTonic();
+  if (pressed.delete('3') && state.battle) attack(2);
+  if (pressed.delete('4') && state.battle) attack(3);
   if (pressed.delete('g') || pressed.delete('h')) guard();
   if (pressed.delete('c') || pressed.delete('b')) capture();
   if (pressed.delete('r')) { if (state.battle) retreat(); else if (state.interior === 2) restAtHome(); }
   if (pressed.delete('y') || pressed.delete('escape')) retreat();
 }
 
-function doBattleAction(action) {
-  if (action === 'attack') attack(0);
-  if (action === 'special') attack(1);
+function doBattleAction(action, moveIndex = 0) {
+  if (action === 'move') attack(moveIndex);
   if (action === 'guard') guard();
   if (action === 'capture') capture();
   if (action === 'run') retreat();
+  if (action === 'party') setPartyOpen(true);
 }
 
 function startGame() {
@@ -1098,7 +1219,7 @@ function startGame() {
 }
 function saveGame() {
   try {
-    localStorage.setItem('emberbound-save', JSON.stringify({ area: state.area, questStep: state.questStep, party: state.party, berries: state.berries, tonics: state.tonics, coins: state.coins }));
+    localStorage.setItem('emberbound-save', JSON.stringify({ area: state.area, questStep: state.questStep, party: state.party, box: state.box, berries: state.berries, tonics: state.tonics, coins: state.coins }));
     $('#connection-pill').title = 'Journey autosaves in this browser';
   } catch { /* private browsing can disable local storage */ }
 }
@@ -1108,7 +1229,10 @@ function restoreGame() {
     if (!saved || !Array.isArray(saved.party) || !saved.party.length) return false;
     state.area = THREE.MathUtils.clamp(Number(saved.area) || 0, 0, 4);
     state.questStep = THREE.MathUtils.clamp(Number(saved.questStep) || 0, 0, 4);
-    state.party = saved.party.slice(0, 5); state.berries = saved.berries ?? 3; state.tonics = saved.tonics ?? 2; state.coins = saved.coins ?? 20;
+    state.party = saved.party.slice(0, 6); state.box = Array.isArray(saved.box) ? saved.box : [];
+    for (const creature of [...state.party, ...state.box]) { creature.status ??= ''; creature.xp ??= 0; creature.maxHp ??= 23; creature.hp ??= creature.maxHp; creature.level ??= 1; }
+    if (!state.party.some(creature => creature.hp > 0)) state.party[0].hp = Math.max(1, Math.ceil(state.party[0].maxHp * 0.25));
+    state.berries = saved.berries ?? 3; state.tonics = saved.tonics ?? 2; state.coins = saved.coins ?? 20;
     if (state.area) { state.player.set(0, 0, 33); state.player2.set(1.4, 0, 34); }
     rebuildWorld(); showMessage('Welcome back. Your Astra journey is saved in this browser.', 3200); return true;
   } catch { return false; }
@@ -1135,6 +1259,9 @@ $('#guide-close').addEventListener('click', () => setGuideOpen(false));
 $('#guide-modal').addEventListener('click', (event) => { if (event.target === $('#guide-modal')) setGuideOpen(false); });
 $('#guide-viewer-close').addEventListener('click', () => { $('#guide-viewer').hidden = true; });
 $('#guide-viewer').addEventListener('click', (event) => { if (event.target === $('#guide-viewer')) $('#guide-viewer').hidden = true; });
+$('#party-button').addEventListener('click', () => setPartyOpen(true));
+$('#party-close').addEventListener('click', () => setPartyOpen(false));
+$('#party-modal').addEventListener('click', (event) => { if (event.target === $('#party-modal')) setPartyOpen(false); });
 $('#online-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#online-close').addEventListener('click', () => { $('#online-modal').hidden = true; });
 $('#host-room').addEventListener('click', () => connectOnline('host'));
@@ -1155,7 +1282,7 @@ $('#sound-toggle').addEventListener('click', () => {
 });
 $('#help-button').addEventListener('click', () => { $('#help-popover').hidden = !$('#help-popover').hidden; });
 $('#close-help').addEventListener('click', () => { $('#help-popover').hidden = true; });
-document.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => doBattleAction(button.dataset.action)));
+document.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => doBattleAction(button.dataset.action, Number(button.dataset.move || 0))));
 document.querySelector('[data-mobile="interact"]').addEventListener('pointerdown', (event) => { event.preventDefault(); interact(); });
 document.querySelector('[data-mobile="berry"]').addEventListener('pointerdown', (event) => { event.preventDefault(); if (state.interior === 1) buy('berry'); else if (state.interior === 2) restAtHome(); else useBerry(); });
 document.querySelector('[data-mobile="tonic"]').addEventListener('pointerdown', (event) => { event.preventDefault(); if (state.interior === 1) buy('tonic'); else useTonic(); });
@@ -1166,7 +1293,7 @@ for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) cr
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
-  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'f5', 'f6', 'escape'].includes(key)) event.preventDefault();
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'f5', 'f6', 'escape', 'tab'].includes(key)) event.preventDefault();
   if (key === 'escape' && document.pointerLockElement) document.exitPointerLock();
   if (!keyDown.has(key)) pressed.add(key);
   keyDown.add(key);
