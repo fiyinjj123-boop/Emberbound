@@ -13,6 +13,19 @@ const QUESTS = [
   ['ASTRA’S BEACON', 'Find Cindercrown at Ember Summit and light the beacon.'],
   ['BEACON RESTORED', 'Astra is safe. Explore the world with your partners.'],
 ];
+const RIDDLES = [
+  { id: 'ember-heart', title: 'A SPARK IN THE GRASS', question: 'I leap through the grass with a bright ember heart. My ears twitch before my feet can keep still. Who am I?', hint: 'Your first partner is the answer.', answers: ['fizzit'] },
+  { id: 'berry-thief', title: 'THE LITTLE THIEF', question: 'I slip between the trees, borrow a berry, and vanish before the moon sees me. Who am I?', hint: 'Look for the dark, kitten-like trickster in Whisperwood.', answers: ['nipkit'] },
+  { id: 'river-song', title: 'THE RIVER’S SONG', question: 'I dance beside the creek and sing one tune again and again. My wings splash when I spin. Who am I?', hint: 'Find the tiny blue water bird at Moonlit Creek.', answers: ['tititoe'] },
+  { id: 'scrap-heart', title: 'THE OLD MACHINE', question: 'I gather forgotten metal and pull loose scraps toward my glowing heart. Who am I?', hint: 'Search the Old Gear Ruins for the magnetic creature.', answers: ['ferribit'] },
+];
+const MEDALS = [
+  { id: 'trail-walker', icon: '➤', title: 'Trail Walker', detail: 'Reach Whisperwood.', earned: () => state.area >= 1 },
+  { id: 'first-friend', icon: '♡', title: 'First Friend', detail: 'Befriend a wild creature.', earned: () => state.discovered.length > 0 },
+  { id: 'riddle-keeper', icon: '◇', title: 'Riddle Keeper', detail: 'Solve one of Astra’s riddles.', earned: () => state.riddlesSolved.length > 0 },
+  { id: 'full-circle', icon: '✦', title: 'Full Circle', detail: 'Fill all six travel-team spaces.', earned: () => state.party.length >= 6 },
+  { id: 'beacon-guardian', icon: '☼', title: 'Beacon Guardian', detail: 'Restore the summit beacon.', earned: () => state.questStep >= 4 },
+];
 const FIELD_GUIDE_ART = [
   ['Ferribit Line · Ember', 'ferribit-line-ember.webp', 'Ferribit, Ferrigon, and Ferradrax — the scrap-built evolution line.'],
   ['Ferribit Line · Cobalt', 'ferribit-line-cobalt.webp', 'An alternate color study for the magnetic metal creatures.'],
@@ -64,7 +77,7 @@ const MOVE_SETS = {
   Wind: [['Gust Peck', 7, 15], ['Feather Rush', 7, 20], ['Tailwind', 7, 17], ['Sky Spiral', 7, 24]],
 };
 const state = {
-  area: 0, questStep: 0, interior: 0, party: [{ name: 'Fizzit', type: 'Fire', level: 1, hp: 23, maxHp: 23, xp: 0, status: '' }], box: [],
+  area: 0, questStep: 0, interior: 0, party: [{ name: 'Fizzit', type: 'Fire', level: 1, hp: 23, maxHp: 23, xp: 0, status: '' }], box: [], discovered: [], riddlesSolved: [], seenHints: [], medalIds: [],
   berries: 3, tonics: 2, coins: 20, battle: null, message: 'Your journey begins in Astra. Explore the trail and meet its Embermounds.',
   player: new THREE.Vector3(0, 0, 2), player2: new THREE.Vector3(1.25, 0, 3.1), velocity: new THREE.Vector3(), velocity2: new THREE.Vector3(),
   yaw: 0, pitch: 0.42, distance: 16, firstPerson: false, running: false, walkPhase: 0, walkPhase2: 0,
@@ -698,6 +711,7 @@ function capture() {
   if (Math.random() < catchChance) {
     const caught = state.battle;
     const newPartner = { name: caught.name, type: caught.type, level: caught.level, hp: caught.maxHp, maxHp: caught.maxHp, xp: 0, status: '' };
+    if (!state.discovered.includes(caught.name)) state.discovered.push(caught.name);
     if (state.party.length < 6) state.party.push(newPartner); else state.box.push(newPartner);
     state.coins += 4;
     const completedStep = state.questStep;
@@ -794,7 +808,60 @@ function choosePartyMember(index, reserve = false) {
   if (state.battle) enemyTurn(); else showToast(`${state.party[0].name.toUpperCase()} IS LEADING`);
 }
 
+function checkMedals() {
+  for (const medal of MEDALS) {
+    if (!state.medalIds.includes(medal.id) && medal.earned()) {
+      state.medalIds.push(medal.id);
+      if (state.started) showToast(`MEDAL EARNED · ${medal.title.toUpperCase()}`);
+      saveGame();
+    }
+  }
+  if (!$('#medal-modal').hidden) renderMedalBox();
+}
+function renderMedalBox() {
+  const medals = $('#medal-list'), riddles = $('#riddle-list');
+  if (!medals || !riddles) return;
+  medals.replaceChildren(); riddles.replaceChildren();
+  const earned = new Set(state.medalIds);
+  $('#medal-count').textContent = `${state.medalIds.length} / ${MEDALS.length}`;
+  for (const medal of MEDALS) {
+    const tile = document.createElement('article'); tile.className = `medal-tile${earned.has(medal.id) ? ' is-earned' : ''}`;
+    const icon = document.createElement('span'); icon.className = 'medal-icon'; icon.textContent = medal.icon;
+    const title = document.createElement('b'); title.textContent = medal.title;
+    const detail = document.createElement('small'); detail.textContent = earned.has(medal.id) ? medal.detail : `LOCKED · ${medal.detail}`;
+    tile.append(icon, title, detail); medals.append(tile);
+  }
+  for (const riddle of RIDDLES) {
+    const solved = state.riddlesSolved.includes(riddle.id), hinted = state.seenHints.includes(riddle.id);
+    const card = document.createElement('article'); card.className = `riddle-card${solved ? ' is-solved' : ''}`;
+    const title = document.createElement('h4'); title.textContent = riddle.title;
+    const question = document.createElement('p'); question.textContent = riddle.question;
+    const controls = document.createElement('div'); controls.className = 'riddle-controls';
+    const input = document.createElement('input'); input.type = 'text'; input.placeholder = 'Your answer'; input.setAttribute('aria-label', `Answer to ${riddle.title}`); input.disabled = solved;
+    const hint = document.createElement('button'); hint.type = 'button'; hint.textContent = hinted ? 'HINT SHOWN' : 'HINT'; hint.disabled = hinted || solved;
+    const submit = document.createElement('button'); submit.type = 'button'; submit.textContent = solved ? 'SOLVED' : 'ANSWER'; submit.disabled = solved;
+    const hintLine = document.createElement('div'); hintLine.className = 'riddle-hint'; hintLine.textContent = hinted ? `Hint: ${riddle.hint}` : '';
+    const result = document.createElement('div'); result.className = 'riddle-result'; result.textContent = solved ? 'Solved! A new clue has been added to your journal.' : '';
+    hint.addEventListener('click', () => { if (!state.seenHints.includes(riddle.id)) state.seenHints.push(riddle.id); hintLine.textContent = `Hint: ${riddle.hint}`; hint.textContent = 'HINT SHOWN'; hint.disabled = true; saveGame(); });
+    submit.addEventListener('click', () => {
+      const answer = input.value.trim().toLowerCase().replace(/[^a-z]/g, '');
+      if (!answer) { result.textContent = 'Type your answer first.'; return; }
+      if (!riddle.answers.includes(answer)) { result.textContent = 'Not quite. Try another answer or reveal a hint.'; return; }
+      if (!state.riddlesSolved.includes(riddle.id)) state.riddlesSolved.push(riddle.id);
+      saveGame(); result.textContent = 'Solved! A new clue has been added to your journal.'; updateInterface(); showMessage('Riddle solved! Your answer is recorded in the Medal Box.', 2600);
+    });
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit.click(); } });
+    controls.append(input, hint, submit); card.append(title, question, controls, hintLine, result); riddles.append(card);
+  }
+}
+function setMedalBoxOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
+  $('#medal-modal').hidden = !open;
+  if (open) renderMedalBox(); else $('#medal-button').focus();
+}
+
 function updateInterface() {
+  checkMedals();
   const lead = state.party[0];
   $('#party-name').textContent = lead.name.toUpperCase();
   $('#party-level').textContent = `${lead.type.toUpperCase()} · LV ${lead.level}`;
@@ -1018,7 +1085,7 @@ function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
   const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
     (keyDown.has('w') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
-  if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden) p1Input.set(0, 0);
+  if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden || !$('#medal-modal').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
     const target = new THREE.Vector3();
@@ -1170,6 +1237,7 @@ function frame(now) {
 }
 
 function processPressedKeys() {
+  if (!$('#medal-modal').hidden) { if (pressed.delete('escape')) setMedalBoxOpen(false); return; }
   if (!$('#party-modal').hidden) {
     if (pressed.delete('escape') || pressed.delete('tab')) setPartyOpen(false);
     return;
@@ -1219,7 +1287,7 @@ function startGame() {
 }
 function saveGame() {
   try {
-    localStorage.setItem('emberbound-save', JSON.stringify({ area: state.area, questStep: state.questStep, party: state.party, box: state.box, berries: state.berries, tonics: state.tonics, coins: state.coins }));
+    localStorage.setItem('emberbound-save', JSON.stringify({ area: state.area, questStep: state.questStep, party: state.party, box: state.box, discovered: state.discovered, riddlesSolved: state.riddlesSolved, seenHints: state.seenHints, medalIds: state.medalIds, berries: state.berries, tonics: state.tonics, coins: state.coins }));
     $('#connection-pill').title = 'Journey autosaves in this browser';
   } catch { /* private browsing can disable local storage */ }
 }
@@ -1230,6 +1298,10 @@ function restoreGame() {
     state.area = THREE.MathUtils.clamp(Number(saved.area) || 0, 0, 4);
     state.questStep = THREE.MathUtils.clamp(Number(saved.questStep) || 0, 0, 4);
     state.party = saved.party.slice(0, 6); state.box = Array.isArray(saved.box) ? saved.box : [];
+    state.discovered = Array.isArray(saved.discovered) ? saved.discovered : [];
+    state.riddlesSolved = Array.isArray(saved.riddlesSolved) ? saved.riddlesSolved.filter(id => RIDDLES.some(riddle => riddle.id === id)) : [];
+    state.seenHints = Array.isArray(saved.seenHints) ? saved.seenHints.filter(id => RIDDLES.some(riddle => riddle.id === id)) : [];
+    state.medalIds = Array.isArray(saved.medalIds) ? saved.medalIds.filter(id => MEDALS.some(medal => medal.id === id)) : [];
     for (const creature of [...state.party, ...state.box]) { creature.status ??= ''; creature.xp ??= 0; creature.maxHp ??= 23; creature.hp ??= creature.maxHp; creature.level ??= 1; }
     if (!state.party.some(creature => creature.hp > 0)) state.party[0].hp = Math.max(1, Math.ceil(state.party[0].maxHp * 0.25));
     state.berries = saved.berries ?? 3; state.tonics = saved.tonics ?? 2; state.coins = saved.coins ?? 20;
@@ -1262,6 +1334,9 @@ $('#guide-viewer').addEventListener('click', (event) => { if (event.target === $
 $('#party-button').addEventListener('click', () => setPartyOpen(true));
 $('#party-close').addEventListener('click', () => setPartyOpen(false));
 $('#party-modal').addEventListener('click', (event) => { if (event.target === $('#party-modal')) setPartyOpen(false); });
+$('#medal-button').addEventListener('click', () => setMedalBoxOpen(true));
+$('#medal-close').addEventListener('click', () => setMedalBoxOpen(false));
+$('#medal-modal').addEventListener('click', (event) => { if (event.target === $('#medal-modal')) setMedalBoxOpen(false); });
 $('#online-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#online-close').addEventListener('click', () => { $('#online-modal').hidden = true; });
 $('#host-room').addEventListener('click', () => connectOnline('host'));

@@ -13,7 +13,7 @@
 
       <header class="topbar">
         <div class="brand-lockup"><span class="brand-mark">E</span><div><b>EMBERBOUND</b><small>ASTRA ADVENTURE</small></div></div>
-        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="party-button" class="online-button">PARTY <kbd>Tab</kbd></button><button id="map-button" class="online-button map-button" aria-haspopup="dialog" aria-controls="world-map">MAP <kbd>M</kbd></button><button id="guide-button" class="online-button"><span class="guide-label-long">FIELD GUIDE</span><span class="guide-label-short">GUIDE</span></button><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
+        <div class="top-actions"><span id="connection-pill" class="pill"><i></i> OFFLINE</span><button id="party-button" class="online-button">PARTY <kbd>Tab</kbd></button><button id="medal-button" class="online-button">MEDALS</button><button id="map-button" class="online-button map-button" aria-haspopup="dialog" aria-controls="world-map">MAP <kbd>M</kbd></button><button id="guide-button" class="online-button"><span class="guide-label-long">FIELD GUIDE</span><span class="guide-label-short">GUIDE</span></button><button id="online-button" class="online-button">ONLINE PLAY</button><button id="sound-toggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
       </header>
 
       <section class="hud-top" aria-live="polite">
@@ -48,6 +48,14 @@
         <div class="map-card glass-card party-card">
           <header class="map-header"><div><div class="card-kicker"><span class="spark">✦</span> TEAM & TRAINING</div><h2 id="party-title">Your partners</h2><p>Choose your lead partner. Up to six can travel with you.</p></div><button id="party-close" class="close-help" aria-label="Close party">×</button></header>
           <div id="party-list" class="party-list"></div>
+        </div>
+      </section>
+
+      <section id="medal-modal" class="map-overlay" hidden aria-label="Medal Box" aria-modal="true" role="dialog" aria-labelledby="medal-title">
+        <div class="map-card glass-card medal-card">
+          <header class="map-header"><div><div class="card-kicker"><span class="spark">✦</span> ASTRA JOURNAL</div><h2 id="medal-title">Medal Box</h2><p>Collect keepsakes from your journey, and solve the region’s riddles.</p></div><button id="medal-close" class="close-help" aria-label="Close Medal Box">×</button></header>
+          <section class="medal-section"><h3>MEDALS <small id="medal-count">0 / 5</small></h3><div id="medal-list" class="medal-list"></div></section>
+          <section class="medal-section"><h3>RIDDLES OF ASTRA</h3><div id="riddle-list" class="riddle-list"></div></section>
         </div>
       </section>
 
