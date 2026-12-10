@@ -224,32 +224,62 @@ function disposeGroup(group) {
 function makeAdventurer(tunicColor, hatColor) {
   const root = new THREE.Group();
   const torso = new THREE.Group(); root.add(torso);
-  const tunic = box(torso, [0, 0.92, 0], [0.58, 0.78, 0.38], tunicColor);
-  box(torso, [0, 0.99, 0.245], [0.4, 0.48, 0.24], 0x76533d);
-  box(torso, [0, 1.12, -0.205], [0.47, 0.12, 0.045], hatColor);
-  sphere(torso, [0, 1.52, 0], [0.31, 0.34, 0.3], 0xf4c99c);
-  cone(torso, [0, 1.84, 0.015], 0.26, 0.48, hatColor, 5);
-  box(torso, [0, 1.56, -0.267], [0.25, 0.045, 0.026], 0x322c2d, { castShadow: false });
-  const armLeft = new THREE.Group(); armLeft.position.set(-0.34, 1.16, 0); torso.add(armLeft);
-  box(armLeft, [0, -0.22, 0], [0.2, 0.48, 0.22], tunicColor);
-  sphere(armLeft, [0, -0.49, -0.015], [0.13, 0.13, 0.14], 0xf4c99c);
-  const armRight = new THREE.Group(); armRight.position.set(0.34, 1.16, 0); torso.add(armRight);
-  box(armRight, [0, -0.22, 0], [0.2, 0.48, 0.22], tunicColor);
-  sphere(armRight, [0, -0.49, -0.015], [0.13, 0.13, 0.14], 0xf4c99c);
-  const legLeft = new THREE.Group(); legLeft.position.set(-0.16, 0.57, 0); root.add(legLeft);
-  box(legLeft, [0, -0.13, 0], [0.22, 0.29, 0.25], 0x394251);
-  const kneeLeft = new THREE.Group(); kneeLeft.position.y = -0.27; legLeft.add(kneeLeft);
-  box(kneeLeft, [0, -0.11, 0], [0.19, 0.24, 0.22], 0x394251);
-  box(kneeLeft, [0, -0.245, -0.055], [0.27, 0.13, 0.34], 0x332f34);
-  const legRight = new THREE.Group(); legRight.position.set(0.16, 0.57, 0); root.add(legRight);
-  box(legRight, [0, -0.13, 0], [0.22, 0.29, 0.25], 0x394251);
-  const kneeRight = new THREE.Group(); kneeRight.position.y = -0.27; legRight.add(kneeRight);
-  box(kneeRight, [0, -0.11, 0], [0.19, 0.24, 0.22], 0x394251);
-  box(kneeRight, [0, -0.245, -0.055], [0.27, 0.13, 0.34], 0x332f34);
+  const skin = 0xf1c49a, pants = 0x344052, bootColor = 0x302b32;
+  // Rounded torso, collar, belt and neck give the traveler a human silhouette.
+  sphere(torso, [0, 1.0, 0], [0.34, 0.49, 0.235], tunicColor);
+  sphere(torso, [0, 0.64, 0], [0.235, 0.22, 0.22], pants);
+  box(torso, [0, 0.74, -0.018], [0.45, 0.09, 0.34], 0x76533d);
+  box(torso, [0, 0.74, -0.2], [0.13, 0.105, 0.035], 0xe9bb5c);
+  const head = new THREE.Group(); head.position.set(0, 1.52, 0); torso.add(head);
+  sphere(torso, [0, 1.36, 0], [0.12, 0.15, 0.12], skin);
+  sphere(head, [0, 0, 0], [0.29, 0.34, 0.275], skin);
+  // Unique travel cap and hair, with the face oriented toward the camera-facing front.
+  sphere(head, [0, 0.19, 0.005], [0.29, 0.17, 0.28], 0x263d59);
+  box(head, [0, 0.13, -0.23], [0.48, 0.07, 0.24], hatColor);
+  box(head, [0, 0.22, -0.282], [0.11, 0.1, 0.018], 0xf3cb68);
+  sphere(head, [-0.19, -0.04, 0.035], [0.1, 0.16, 0.13], 0x433238);
+  sphere(head, [0.19, -0.04, 0.035], [0.1, 0.16, 0.13], 0x433238);
+  const eyes = [];
+  for (const side of [-1, 1]) {
+    sphere(head, [side * 0.29, -0.025, 0], [0.045, 0.075, 0.06], skin);
+    const eye = new THREE.Group(); eye.position.set(side * 0.105, 0.005, -0.245); head.add(eye);
+    sphere(eye, [0, 0, 0], [0.052, 0.072, 0.03], 0xfff7e8, { roughness: 0.35 });
+    sphere(eye, [0, -0.004, -0.027], [0.026, 0.045, 0.016], 0x342d31, { roughness: 0.28 });
+    sphere(eye, [-side * 0.008, 0.022, -0.039], [0.011, 0.016, 0.007], 0xffffff, { castShadow: false });
+    eyes.push(eye);
+  }
+  sphere(head, [0, -0.055, -0.285], [0.035, 0.032, 0.045], skin);
+  box(head, [0, -0.14, -0.27], [0.085, 0.018, 0.012], 0x984f4e, { castShadow: false });
+  const armLeft = new THREE.Group(); armLeft.position.set(-0.31, 1.28, 0); torso.add(armLeft);
+  const armRight = new THREE.Group(); armRight.position.set(0.31, 1.28, 0); torso.add(armRight);
+  function buildArm(arm, side) {
+    sphere(arm, [side * 0.015, -0.15, 0], [0.16, 0.22, 0.19], tunicColor);
+    const elbow = new THREE.Group(); elbow.position.set(0, -0.27, 0); arm.add(elbow);
+    sphere(elbow, [0, -0.15, 0], [0.115, 0.22, 0.13], skin);
+    const hand = new THREE.Group(); hand.position.set(0, -0.3, -0.005); elbow.add(hand);
+    sphere(hand, [0, -0.015, -0.025], [0.105, 0.105, 0.09], skin);
+    for (let i = -1; i <= 1; i++) sphere(hand, [i * 0.045, -0.095, -0.04], [0.027, 0.06, 0.035], skin);
+    sphere(hand, [-side * 0.085, -0.025, -0.045], [0.035, 0.065, 0.035], skin).rotation.z = side * 0.5;
+    return elbow;
+  }
+  const elbowLeft = buildArm(armLeft, -1), elbowRight = buildArm(armRight, 1);
+  const legLeft = new THREE.Group(); legLeft.position.set(-0.155, 0.62, 0); root.add(legLeft);
+  const legRight = new THREE.Group(); legRight.position.set(0.155, 0.62, 0); root.add(legRight);
+  function buildLeg(leg) {
+    sphere(leg, [0, -0.15, 0], [0.145, 0.26, 0.17], pants);
+    const knee = new THREE.Group(); knee.position.y = -0.28; leg.add(knee);
+    sphere(knee, [0, -0.09, 0], [0.13, 0.19, 0.14], pants);
+    const foot = new THREE.Group(); foot.position.set(0, -0.22, -0.055); knee.add(foot);
+    sphere(foot, [0, 0, -0.04], [0.15, 0.1, 0.23], bootColor);
+    box(foot, [0, -0.048, -0.04], [0.21, 0.025, 0.25], 0x51434a);
+    return { knee, foot };
+  }
+  const lowerLeft = buildLeg(legLeft), lowerRight = buildLeg(legRight);
   sphere(root, [0, 0.008, 0], [0.42, 0.022, 0.32], 0x526344, { transparent: true, opacity: 0.48 });
-  return { root, torso, tunic, armLeft, armRight, legLeft, legRight, kneeLeft, kneeRight, animation: { crouch: 0, landing: 0, airborne: false } };
+  return { root, torso, head, eyes, armLeft, armRight, elbowLeft, elbowRight, legLeft, legRight,
+    kneeLeft: lowerLeft.knee, kneeRight: lowerRight.knee, footLeft: lowerLeft.foot, footRight: lowerRight.foot,
+    animation: { crouch: 0, landing: 0, airborne: false, blinkOffset: Math.random() * 5 } };
 }
-
 function makeFizzit() {
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
@@ -1194,34 +1224,43 @@ function updateActors(delta) {
 function animateAdventurer(actor, position, speed, phase, delta) {
   const playerIndex = actor === playerTwo ? 1 : 0;
   const crouching = playerIndex === 0 ? (keyDown.has('shift') || touchState.crouch) : state.crouch2;
-  const jumpY = state.jumpY[playerIndex];
-  const motion = actor.animation;
+  const jumpY = state.jumpY[playerIndex], motion = actor.animation;
   const airborne = jumpY > 0.05;
   if (motion.airborne && !airborne) motion.landing = 1;
   motion.airborne = airborne;
-  motion.landing = Math.max(0, motion.landing - delta * 3.8);
-  motion.crouch = THREE.MathUtils.damp(motion.crouch, crouching ? 1 : 0, 10, delta);
+  motion.landing = Math.max(0, motion.landing - delta * 3.2);
+  motion.crouch = THREE.MathUtils.damp(motion.crouch, crouching ? 1 : 0, 8, delta);
   const crouch = motion.crouch;
   const walk = THREE.MathUtils.clamp((speed - 0.12) / 2.2, 0, 1);
-  const stride = Math.sin(phase * 1.12);
-  const strideLift = Math.abs(Math.sin(phase * 1.12 * 2));
+  const run = THREE.MathUtils.clamp((speed - 3.1) / 1.2, 0, 1);
+  const gait = phase * (1.05 + run * 0.22), stride = Math.sin(gait);
+  const liftLeft = Math.max(0, Math.sin(gait + Math.PI)), liftRight = Math.max(0, Math.sin(gait));
   const idle = performance.now() * 0.0018;
-  const jumpPose = THREE.MathUtils.clamp(jumpY * 0.8, 0, 1);
-  const landing = motion.landing;
-  actor.root.position.set(position.x, jumpY + walk * strideLift * 0.065 - landing * 0.07, position.z);
-  actor.root.scale.set(1 + landing * 0.055, 1 - crouch * 0.22 - landing * 0.1, 1 + landing * 0.055);
-  actor.torso.position.y = Math.sin(idle) * 0.012 + walk * strideLift * 0.018;
-  actor.torso.rotation.x = -walk * 0.1 + crouch * 0.28 - jumpPose * 0.1 + Math.sin(idle) * 0.012;
-  actor.torso.rotation.z = -stride * walk * 0.035;
-  const swing = stride * walk * (speed > 3.2 ? 0.62 : 0.46);
-  actor.armLeft.rotation.x = swing - crouch * 0.72 + jumpPose * 0.85 + Math.sin(idle) * 0.035;
-  actor.armRight.rotation.x = -swing - crouch * 0.72 + jumpPose * 0.85 - Math.sin(idle) * 0.035;
-  actor.armLeft.rotation.z = -jumpPose * 0.38 - crouch * 0.08 - stride * walk * 0.04;
-  actor.armRight.rotation.z = jumpPose * 0.38 + crouch * 0.08 + stride * walk * 0.04;
-  actor.legLeft.rotation.x = -swing * 0.8 + crouch * 0.25 - jumpPose * 0.25;
-  actor.legRight.rotation.x = swing * 0.8 + crouch * 0.25 - jumpPose * 0.25;
-  actor.kneeLeft.rotation.x = Math.max(0, Math.sin(phase * 1.12 + Math.PI)) * walk * 0.62 + crouch * 0.72 + jumpPose * 0.18;
-  actor.kneeRight.rotation.x = Math.max(0, Math.sin(phase * 1.12)) * walk * 0.62 + crouch * 0.72 + jumpPose * 0.18;
+  const jumpPose = THREE.MathUtils.clamp(jumpY * 0.8, 0, 1), landing = motion.landing;
+  const footfall = Math.abs(Math.sin(gait * 2));
+  actor.root.position.set(position.x, jumpY + walk * footfall * 0.024 - landing * 0.055, position.z);
+  actor.root.scale.set(1 + landing * 0.035, 1 - crouch * 0.13 - landing * 0.08, 1 + landing * 0.035);
+  actor.root.rotation.z = -stride * walk * (0.018 + run * 0.012);
+  actor.torso.position.y = Math.sin(idle) * 0.008 + walk * footfall * 0.01;
+  actor.torso.rotation.x = -walk * (0.05 + run * 0.045) + crouch * 0.2 - jumpPose * 0.1;
+  actor.torso.rotation.z = -stride * walk * 0.022;
+  actor.head.rotation.x = jumpPose * 0.07 - crouch * 0.04 + Math.sin(idle * 0.7) * 0.018;
+  actor.head.rotation.y = Math.sin(idle * 0.43 + motion.blinkOffset) * 0.045 - stride * walk * 0.02;
+  const blink = Math.pow(Math.max(0, Math.sin(performance.now() * 0.0011 + motion.blinkOffset)), 42);
+  actor.eyes.forEach(eye => { eye.scale.y = 1 - blink * 0.88; });
+  const armSwing = stride * walk * (0.4 + run * 0.2);
+  actor.armLeft.rotation.x = armSwing - crouch * 0.48 + jumpPose * 0.65;
+  actor.armRight.rotation.x = -armSwing - crouch * 0.48 + jumpPose * 0.65;
+  actor.armLeft.rotation.z = -jumpPose * 0.24 - crouch * 0.06 - stride * walk * 0.025;
+  actor.armRight.rotation.z = jumpPose * 0.24 + crouch * 0.06 + stride * walk * 0.025;
+  actor.elbowLeft.rotation.x = -0.12 + Math.max(0, -stride) * walk * 0.42 + jumpPose * 0.28;
+  actor.elbowRight.rotation.x = -0.12 + Math.max(0, stride) * walk * 0.42 + jumpPose * 0.28;
+  actor.legLeft.rotation.x = -armSwing * 0.82 + crouch * 0.16 - jumpPose * 0.2;
+  actor.legRight.rotation.x = armSwing * 0.82 + crouch * 0.16 - jumpPose * 0.2;
+  actor.kneeLeft.rotation.x = liftLeft * walk * (0.35 + run * 0.24) + crouch * 0.55 + jumpPose * 0.16;
+  actor.kneeRight.rotation.x = liftRight * walk * (0.35 + run * 0.24) + crouch * 0.55 + jumpPose * 0.16;
+  actor.footLeft.rotation.x = -liftLeft * walk * 0.18;
+  actor.footRight.rotation.x = -liftRight * walk * 0.18;
 }
 function angleDiff(target, current) { return Math.atan2(Math.sin(target - current), Math.cos(target - current)); }
 
