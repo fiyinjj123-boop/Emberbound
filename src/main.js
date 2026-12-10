@@ -586,4 +586,205 @@ function buildAmbientLanterns() {
 function rebuildWorld() {
   disposeGroup(worldRoot);
   worldRoot = new THREE.Group(); worldRoot.name = 'world'; scene.add(worldRoot);
-  
+  if (!state.interior) loadBiomeTextures();
+  const skyColors = [0x9bd1e5, 0x8abfa4, 0x83c4d5, 0x9f9e80, 0xf4a66b];
+  scene.background.setHex(skyColors[state.area]);
+  scene.fog.color.setHex(skyColors[state.area]);
+  scene.fog.near = 23; scene.fog.far = state.area === 1 ? 35 : 49;
+  questCreature = null; battleCreature = null; waterMesh = null; portalMesh = null; returnPortalMesh = null;
+  if (state.interior) buildInterior(); else buildTerrain();
+  updateInterface();
+}
+
+function seeded(seed) {
+  let t = seed;
+  return () => { t = (t * 1664525 + 1013904223) >>> 0; return t / 4294967296; };
+}
+
+function startEncounter(name, type, boss = false, quest = false) {
+  if (state.battle) return;
+  state.battle = { name, type, level: boss ? 5 : (CREATURE_PROFILES[name]?.level ?? (name === 'Nipkit' ? 1 : 2)), hp: 0, maxHp: 0, boss, quest };
+  state.battle.maxHp = 18 + state.battle.level * 5;
+  state.battle.hp = state.battle.maxHp;
+  state.guard = false;
+  if (questCreature) questCreature.root.visible = false;
+  const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  const foeSpot = state.player.clone().addScaledVector(forward, 4.0);
+  const allySpot = state.player.clone().addScaledVector(forward, 1.3);
+  const battleGround = mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.18, 12), mat(boss ? 0x755344 : 0x64816e), worldRoot, [foeSpot.x, 0.02, foeSpot.z]);
+  battleGround.scale.set(1.2, 1, 1);
+  const foePlatform = mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.16, 12), mat(boss ? 0xa65a3f : 0x93604c), worldRoot, [foeSpot.x, 0.11, foeSpot.z]);
+  foePlatform.scale.set(1.25, 1, 0.9);
+  mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.12, 12), mat(0x3e8091), worldRoot, [allySpot.x, 0.08, allySpot.z], [1.2, 1, 0.8]);
+  battleCreature = makeCreature(name, type, worldRoot, [foeSpot.x, 0.2, foeSpot.z - 0.12]);
+  state.distance = 12;
+  state.message = boss ? 'Cindercrown guards the beacon. Stand together and fight!' : `A wild ${name} appears! Weaken it, then befriend it.`;
+  chirp(530, 0.12);
+  updateInterface(); showMessage(state.message, 3600);
+}
+
+function interact() {
+  if (state.battle) return;
+  if (state.interior) {
+    state.interior = 0;
+    state.player.copy(state.returnPosition);
+    state.player2.copy(state.returnPosition).add(new THREE.Vector3(1.3, 0, 0.8));
+    rebuildWorld(); setMessage('You step outside into Emberfield.'); return;
+  }
+  if (state.area === 0) {
+    const building = nearbyBuilding(state.player);
+    if (building) {
+      state.interior = building;
+      state.returnPosition.copy(state.player);
+      state.player.set(0, 0, -3.35); state.player2.set(1.2, 0, -2.5);
+      rebuildWorld();
+      setMessage(building === 1 ? 'Welcome! Use the shop buttons to stock up, or E to leave.' : 'You are home. Rest to heal your whole team, or E to leave.');
+      return;
+    }
+  }
+  if (state.area === 1 && state.questStep === 0 && near(state.player, new THREE.Vector3(-7, 0, -5), 2.5)) {
+    startEncounter('Nipkit', 'Dark', false, true); return;
+  }
+  if (state.area === 2 && state.questStep === 1 && near(state.player, new THREE.Vector3(-7, 0, -5), 2.5)) {
+    startEncounter('Tititoe', 'Water', false, true); return;
+  }
+  if (state.area === 3 && state.questStep === 2 && near(state.player, new THREE.Vector3(-7, 0, -5), 2.5)) {
+    startEncounter('Ferribit', 'Metal', false, true); return;
+  }
+  if (state.area === 4 && state.questStep === 3 && near(state.player, new THREE.Vector3(0, 0, -30), 3)) {
+    startEncounter('Cindercrown', 'Crown', true, true); return;
+  }
+  if (near(state.player, new THREE.Vector3(0, 0, -35.2), 3.3)) {
+    if (state.area === 4) {
+      setMessage('You have reached the Summit Lookout. The return gate is behind you.');
+      return;
+    }
+    if (state.area > 0 && state.questStep < state.area) {
+      setMessage('The gate is sealed by the trail ward. Complete this land’s quest to open the next path.');
+      return;
+    }
+    const previousArea = state.area;
+    state.area++;
+    state.player.set(0, 0, 31.2); state.player2.set(1.4, 0, 32.2);
+    rebuildWorld();
+    const arrivals = [
+      'Quest: The Little Thief. Find Nipkit in Whisperwood and earn its trust.',
+      'Quest: Three Notes. Follow Tititoe’s song to Moonlit Creek.',
+      'Quest: The Scrap Beast. Help Ferribit in the Old Gear Ruins.',
+      'The summit gate opens. The beacon waits above!',
+    ];
+    setMessage(arrivals[previousArea] || ('Welcome to ' + AREAS[state.area] + '.'));
+    return;
+  }
+  if (state.area > 0 && near(state.player, new THREE.Vector3(0, 0, 35.2), 3.3)) {
+    const previousLand = AREAS[state.area - 1];
+    state.area--;
+    state.player.set(0, 0, -31.2); state.player2.set(1.4, 0, -30.2);
+    rebuildWorld();
+    setMessage('You returned to ' + previousLand + '. The forward gate is at the far end of the trail.');
+    return;
+  }
+  if (state.area === 0) setMessage('Explore the village. The red roof is the shop; the blue roof is your house.');
+  else if (state.area < 4) setMessage('Look for the glowing Embermound and press E to begin its encounter.');
+  else setMessage('The summit beacon is just ahead. Press E when you reach it.');
+}
+
+function nearbyBuilding(position) {
+  if (state.area !== 0 || state.interior) return 0;
+  if (Math.hypot(position.x - 5, position.z + 5.95) < 2.25) return 1;
+  if (Math.hypot(position.x + 5, position.z + 4.95) < 2.25) return 2;
+  return 0;
+}
+function near(a, b, distance) { return Math.hypot(a.x - b.x, a.z - b.z) < distance; }
+
+function movesFor(creature) { return MOVE_SETS[creature.type] ?? MOVE_SETS.Fire; }
+function awardXp(creature, amount) {
+  creature.xp = (creature.xp || 0) + amount;
+  const messages = [];
+  while (creature.level < 100 && creature.xp >= creature.level * 5) {
+    creature.xp -= creature.level * 5;
+    creature.level++;
+    creature.maxHp += 4; creature.hp = Math.min(creature.maxHp, creature.hp + 4);
+    messages.push(`${creature.name} reached Lv. ${creature.level}`);
+    const line = EVOLUTION_LINES.find(entries => entries.some(([name]) => name === creature.name));
+    const current = line?.findIndex(([name]) => name === creature.name) ?? -1;
+    const next = line?.[current + 1];
+    if (next && creature.level >= next[1]) {
+      const oldName = creature.name; creature.name = next[0];
+      creature.type = CREATURE_PROFILES[creature.name]?.kind === 'metal' ? 'Metal' : CREATURE_PROFILES[creature.name]?.kind === 'bird' ? 'Water' : CREATURE_PROFILES[creature.name]?.kind === 'shadow' ? 'Dark' : CREATURE_PROFILES[creature.name]?.kind === 'ninja' ? (['Kunyuki','Shinobit','Kagekung'].includes(creature.name) ? 'Fighting' : 'Fire') : 'Fire';
+      if (creature === state.party[0]) syncCompanion();
+      messages.push(`${oldName} evolved into ${creature.name}!`);
+    }
+  }
+  return messages;
+}
+function typeMultiplier(moveType, targetType) {
+  if (TYPE_ADVANTAGE[moveType]?.includes(targetType)) return 1.6;
+  if (TYPE_RESIST[moveType]?.includes(targetType)) return 0.65;
+  return 1;
+}
+function attack(moveIndex, player2Turn = false) {
+  if (!state.battle) return;
+  const lead = state.party[0];
+  if (!lead || lead.hp <= 0) return setMessage('Choose a healthy partner in your PARTY.');
+  const move = movesFor(lead)[moveIndex] ?? movesFor(lead)[0];
+  const [moveName, moveType, power] = move;
+  let multiplier = typeMultiplier(moveType, state.battle.type);
+  if (moveType === lead.type) multiplier *= 1.2;
+  const critical = Math.random() < 0.08 ? 1.5 : 1;
+  const damage = Math.max(1, Math.floor((power + lead.level * 0.8 + Math.random() * 5) * multiplier * critical));
+  state.battle.hp -= damage;
+  const xpMessages = awardXp(lead, 3 + Math.floor(state.battle.level / 3));
+  const effectiveness = multiplier >= 1.6 ? ' It is super effective!' : multiplier <= 0.65 ? ' The foe resists the move.' : '';
+  state.message = `${player2Turn ? 'Player 2 helps! ' : ''}${lead.name} uses ${moveName} for ${damage} damage.${critical > 1 ? ' Critical hit!' : ''}${effectiveness} ${xpMessages.join('. ')}`.trim();
+  if (Math.random() < 0.16 && !state.battle.status) { state.battle.status = moveType === 'Fire' ? 'scorched' : moveType === 'Dark' ? 'shaken' : moveType === 'Water' ? 'soaked' : ''; if (state.battle.status) state.message += ` The foe is ${state.battle.status}!`; }
+  chirp(620 + moveIndex * 90, 0.13);
+  updateInterface(); showMessage(state.message, 2100);
+  if (state.battle.hp <= 0) { victory(); return; }
+  enemyTurn();
+}
+function enemyTurn() {
+  if (!state.battle) return;
+  let lead = state.party[0];
+  if (!lead) return;
+  if (lead.status === 'scorched') { lead.hp = Math.max(0, lead.hp - Math.max(1, Math.floor(lead.maxHp * 0.04))); state.message += ` ${lead.name} takes scorch damage.`; }
+  if (lead.hp === 0) {
+    const next = state.party.findIndex((creature, index) => index > 0 && creature.hp > 0);
+    if (next >= 0) { const [switching] = state.party.splice(next, 1); state.party.unshift(switching); lead = switching; syncCompanion(); state.message += ` ${switching.name} steps in!`; }
+    else { state.message += ' Your team needs a rest at home.'; state.battle = null; state.coins = Math.max(0, state.coins - 5); state.party.forEach(creature => { creature.hp = Math.max(1, Math.ceil(creature.maxHp * 0.25)); }); rebuildWorld(); updateInterface(); showMessage(state.message, 2400); return; }
+  }
+  const base = Math.max(1, Math.floor(state.battle.level * 1.5 + Math.random() * 5 + (lead.status === 'shaken' ? 2 : 0)) - (state.guard ? 5 : 0));
+  lead.hp = Math.max(0, lead.hp - base);
+  state.guard = false;
+  state.message += ` ${state.battle.name} hits back for ${base}.`;
+  if (Math.random() < 0.08 && !lead.status) { lead.status = state.battle.type === 'Fire' ? 'scorched' : 'shaken'; state.message += ` ${lead.name} is ${lead.status}!`; }
+  if (lead.hp === 0) {
+    const next = state.party.findIndex((creature, index) => index > 0 && creature.hp > 0);
+    if (next >= 0) { const [switching] = state.party.splice(next, 1); state.party.unshift(switching); syncCompanion(); state.message += ` ${switching.name} steps in!`; }
+    else { state.message += ' Your team needs a rest at home.'; state.battle = null; state.coins = Math.max(0, state.coins - 5); state.party.forEach(creature => { creature.hp = Math.max(1, Math.ceil(creature.maxHp * 0.25)); }); rebuildWorld(); }
+  }
+  if (state.battle?.status === 'scorched' || state.battle?.status === 'shaken') { state.battle.hp -= Math.max(1, Math.floor(state.battle.maxHp * 0.04)); state.message += ' The foe suffers from its condition.'; if (state.battle.hp <= 0) return victory(); }
+  updateInterface(); showMessage(state.message, 2200);
+}
+function guard() {
+  if (!state.battle) return;
+  state.guard = true; state.message = 'Both players brace for the next strike.'; enemyTurn();
+}
+function capture() {
+  if (!state.battle || state.battle.boss) return;
+  const catchChance = Math.min(0.9, 0.12 + (1 - state.battle.hp / state.battle.maxHp) * 0.9);
+  if (Math.random() < catchChance) {
+    const caught = state.battle;
+    const newPartner = { name: caught.name, type: caught.type, level: caught.level, hp: caught.maxHp, maxHp: caught.maxHp, xp: 0, status: '' };
+    if (!state.discovered.includes(caught.name)) state.discovered.push(caught.name);
+    if (state.party.length < 6) state.party.push(newPartner); else state.box.push(newPartner);
+    state.coins += 4;
+    const completedStep = state.questStep;
+    if (caught.quest) state.questStep = Math.min(4, state.questStep + 1);
+    const reward = caught.quest ? ([8, 12, 15, 0][completedStep] || 0) : 0;
+    state.coins += reward;
+    if (caught.quest && completedStep === 0) state.berries++;
+    if (caught.quest && completedStep === 1) state.tonics++;
+    state.battle = null;
+    const questTitle = ['THE LITTLE THIEF', 'THREE NOTES', 'THE SCRAP BEAST'][completedStep];
+    state.message = caught
