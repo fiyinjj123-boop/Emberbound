@@ -125,7 +125,6 @@ if (renderer) {
   playerTwo = makeAdventurer(0x438271, 0x39a99b);
   playerTwo.root.visible = false;
   companion = makeCreature(state.party[0].name, state.party[0].type, actorRoot, [0, 0, 0]);
-  companion.root.userData.isCompanion = true;
   actorRoot.add(playerOne.root, playerTwo.root);
   rebuildWorld();
   updateInterface();
@@ -228,19 +227,9 @@ function makeAdventurer(tunicColor, hatColor) {
   const tunic = box(torso, [0, 0.92, 0], [0.58, 0.78, 0.38], tunicColor);
   box(torso, [0, 0.99, 0.245], [0.4, 0.48, 0.24], 0x76533d);
   box(torso, [0, 1.12, -0.205], [0.47, 0.12, 0.045], hatColor);
-  const head = new THREE.Group(); head.position.set(0, 1.52, 0); torso.add(head);
-  sphere(head, [0, 0, 0], [0.31, 0.34, 0.3], 0xf4c99c);
-  box(head, [0, 0.08, -0.205], [0.48, 0.11, 0.07], hatColor);
-  cone(head, [0, 0.33, 0.015], 0.26, 0.48, hatColor, 5);
-  const eyes = [];
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Group(); eye.position.set(side * 0.105, 0.035, -0.267); head.add(eye);
-    sphere(eye, [0, 0, 0], [0.045, 0.061, 0.028], 0xfff7e8, { roughness: 0.35 });
-    sphere(eye, [0, -0.005, -0.025], [0.019, 0.036, 0.014], 0x342d31, { roughness: 0.28 });
-    sphere(eye, [-side * 0.006, 0.016, -0.036], [0.008, 0.012, 0.006], 0xffffff, { castShadow: false });
-    eyes.push(eye);
-  }
-  box(head, [0, -0.14, -0.291], [0.075, 0.018, 0.014], 0x9c5a56, { castShadow: false });
+  sphere(torso, [0, 1.52, 0], [0.31, 0.34, 0.3], 0xf4c99c);
+  cone(torso, [0, 1.84, 0.015], 0.26, 0.48, hatColor, 5);
+  box(torso, [0, 1.56, -0.267], [0.25, 0.045, 0.026], 0x322c2d, { castShadow: false });
   const armLeft = new THREE.Group(); armLeft.position.set(-0.34, 1.16, 0); torso.add(armLeft);
   box(armLeft, [0, -0.22, 0], [0.2, 0.48, 0.22], tunicColor);
   sphere(armLeft, [0, -0.49, -0.015], [0.13, 0.13, 0.14], 0xf4c99c);
@@ -251,17 +240,16 @@ function makeAdventurer(tunicColor, hatColor) {
   box(legLeft, [0, -0.13, 0], [0.22, 0.29, 0.25], 0x394251);
   const kneeLeft = new THREE.Group(); kneeLeft.position.y = -0.27; legLeft.add(kneeLeft);
   box(kneeLeft, [0, -0.11, 0], [0.19, 0.24, 0.22], 0x394251);
-  const footLeft = new THREE.Group(); footLeft.position.set(0, -0.245, -0.055); kneeLeft.add(footLeft);
-  box(footLeft, [0, 0, 0], [0.27, 0.13, 0.34], 0x332f34);
+  box(kneeLeft, [0, -0.245, -0.055], [0.27, 0.13, 0.34], 0x332f34);
   const legRight = new THREE.Group(); legRight.position.set(0.16, 0.57, 0); root.add(legRight);
   box(legRight, [0, -0.13, 0], [0.22, 0.29, 0.25], 0x394251);
   const kneeRight = new THREE.Group(); kneeRight.position.y = -0.27; legRight.add(kneeRight);
   box(kneeRight, [0, -0.11, 0], [0.19, 0.24, 0.22], 0x394251);
-  const footRight = new THREE.Group(); footRight.position.set(0, -0.245, -0.055); kneeRight.add(footRight);
-  box(footRight, [0, 0, 0], [0.27, 0.13, 0.34], 0x332f34);
+  box(kneeRight, [0, -0.245, -0.055], [0.27, 0.13, 0.34], 0x332f34);
   sphere(root, [0, 0.008, 0], [0.42, 0.022, 0.32], 0x526344, { transparent: true, opacity: 0.48 });
-  return { root, torso, head, eyes, tunic, armLeft, armRight, legLeft, legRight, kneeLeft, kneeRight, footLeft, footRight, animation: { crouch: 0, landing: 0, airborne: false, blinkOffset: Math.random() * 5 } };
+  return { root, torso, tunic, armLeft, armRight, legLeft, legRight, kneeLeft, kneeRight, animation: { crouch: 0, landing: 0, airborne: false } };
 }
+
 function makeFizzit() {
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
@@ -316,12 +304,9 @@ function makeCreature(name, type, parent, position) {
   const eyeColor = kind === 'shadow' || kind === 'ninja' ? accent : 0x18202a;
   const eyeY = kind === 'ninja' ? 1.09 : 0.97;
   const eyeZ = kind === 'ninja' ? -0.437 : kind === 'bird' ? -0.58 : kind === 'shadow' ? -0.59 : -0.4;
-  const eyes = [];
   for (const side of [-1, 1]) {
-    const eye = new THREE.Group(); eye.position.set(side * 0.13, eyeY, eyeZ); root.add(eye);
-    sphere(eye, [0, 0, 0], [0.075, 0.092, 0.045], eyeColor, { emissive: kind === 'shadow' || kind === 'ninja' ? eyeColor : 0x000000, emissiveIntensity: 0.16, roughness: 0.3 });
-    sphere(eye, [-side * 0.02, 0.035, -0.038], [0.021, 0.025, 0.012], 0xffffff, { castShadow: false, roughness: 0.2 });
-    eyes.push(eye);
+    sphere(root, [side * 0.13, eyeY, eyeZ], [0.075, 0.092, 0.045], eyeColor, { emissive: kind === 'shadow' || kind === 'ninja' ? eyeColor : 0x000000, emissiveIntensity: 0.16, roughness: 0.3 });
+    sphere(root, [side * 0.11, eyeY + 0.035, eyeZ - 0.038], [0.021, 0.025, 0.012], 0xffffff, { castShadow: false, roughness: 0.2 });
   }
   const ears = [];
   if (kind !== 'bird') {
@@ -378,38 +363,33 @@ function makeCreature(name, type, parent, position) {
   }
   const baseY = position[1];
   body.userData.baseScaleY = body.scale.y;
-  ears.forEach(ear => { ear.userData.baseRotationZ = ear.rotation.z; });
-  return { root, body, eyes, ears, tail, wings, name, type, color, accent, kind, baseY, phase: name.length * 0.73 };
+  return { root, body, ears, tail, wings, name, type, color, accent, kind, baseY, phase: name.length * 0.73 };
 }
 
 function animateCreature(creature, now, delta, battle = false) {
   if (!creature) return;
-  const isFollowing = Boolean(creature.root.userData.isCompanion);
-  const pace = creature.root.userData.followSpeed ?? 0;
-  const gait = isFollowing ? Math.min(1, pace / 3.6) : 0;
   const phase = now * (battle ? 0.0048 : 0.0033) + creature.phase;
-  const step = Math.sin(now * 0.009 + creature.phase);
-  const bob = Math.sin(phase) * (battle ? 0.065 : 0.045) + gait * Math.abs(step) * 0.025;
+  const following = Boolean(creature.root.userData.isCompanion);
+  const followPace = creature.root.userData.followSpeed ?? 0;
+  const stride = Math.sin(now * 0.009 + creature.phase);
+  const gait = following ? Math.min(1, followPace / 3.6) : 0;
+  const bob = Math.sin(phase) * (battle ? 0.065 : 0.045) + gait * Math.abs(stride) * 0.025;
   creature.root.position.y = creature.baseY + bob;
-  creature.root.rotation.z = Math.sin(phase * 0.7) * (creature.kind === 'bird' ? 0.025 : 0.012) - step * gait * 0.025;
-  creature.body.scale.y = creature.body.userData.baseScaleY * (1 + Math.sin(phase * 2) * 0.035 - gait * Math.max(0, -step) * 0.025);
-  const tailRate = 1.4 + gait * 2;
-  creature.tail.rotation.x = Math.sin(phase * tailRate) * (0.16 + gait * 0.1);
+  creature.root.rotation.z = Math.sin(phase * 0.7) * (creature.kind === 'bird' ? 0.025 : 0.012);
+  creature.root.rotation.z -= stride * gait * 0.025;
+  creature.body.scale.y = creature.body.userData.baseScaleY * (1 + Math.sin(phase * 2) * 0.035 - gait * Math.max(0, -stride) * 0.025);
+  creature.tail.rotation.x = Math.sin(phase * (1.4 + gait * 2)) * (0.16 + gait * 0.1);
   creature.tail.rotation.z = Math.sin(phase * 0.9) * 0.11;
-  const blink = Math.pow(Math.max(0, Math.sin(now * 0.00125 + creature.phase)), 34);
-  creature.eyes.forEach(eye => { eye.scale.y = 1 - blink * 0.88; });
-  creature.ears.forEach((ear, i) => { ear.rotation.z = ear.userData.baseRotationZ + Math.sin(phase * 1.3 + i) * (0.035 + gait * 0.1); });
-  creature.wings.forEach((wing, i) => {
-    const flap = Math.sin(phase * (gait ? 4.5 : 2.3) + i) * (gait ? 0.28 : 0.18);
-    wing.rotation.z = (i === 0 ? -1 : 1) * (0.07 + flap);
-  });
+  creature.ears.forEach((ear, i) => { ear.rotation.z += Math.sin(phase * 1.3 + i) * delta * 0.24; });
+  creature.wings.forEach((wing, i) => { wing.rotation.z = (i === 0 ? -1 : 1) * (0.07 + Math.sin(phase * 2.3 + i) * 0.18); });
   const targetYaw = Math.atan2(-(state.player.x - creature.root.position.x), -(state.player.z - creature.root.position.z));
   if (Math.hypot(state.player.x - creature.root.position.x, state.player.z - creature.root.position.z) < 18) {
     creature.root.rotation.y += angleDiff(targetYaw, creature.root.rotation.y) * Math.min(1, delta * (battle ? 5 : 2.2));
   }
-  if (creature.root.userData.magnetArms) creature.root.userData.magnetArms.forEach((arm, i) => { arm.rotation.z = Math.sin(phase * 1.5 + i) * (0.12 + gait * 0.2); });
+  if (creature.root.userData.magnetArms) creature.root.userData.magnetArms.forEach((arm, i) => { arm.rotation.z = Math.sin(phase * 1.5 + i) * 0.22; });
   if (creature.root.userData.coreRing) creature.root.userData.coreRing.rotation.z = Math.sin(phase * 0.8) * 0.12;
 }
+
 function buildHouse(x, z, wallColor, roofColor, isShop) {
   const house = new THREE.Group(); house.position.set(x, 0, z); worldRoot.add(house);
   box(house, [0, 0.82, 0], [2.35, 1.64, 1.95], wallColor);
@@ -423,17 +403,14 @@ function buildHouse(x, z, wallColor, roofColor, isShop) {
     for (let n = -1; n <= 1; n++) box(house, [n * 0.35, 2.25, -1.16], [0.12, 0.2, 0.02], 0xf6d495, { castShadow: false });
   } else box(house, [0, 2.12, -1.03], [1.25, 0.13, 0.09], 0xe9dac0);
   // A small lantern makes both doors easy to find at dusk.
-  const lantern = sphere(house, [1.12, 1.47, -1.04], [0.1, 0.14, 0.08], 0xffb94f, { emissive: 0xff8e31, emissiveIntensity: 0.7 });
-  house.userData.lantern = lantern; house.userData.lanternPhase = x * 0.8 + z * 0.35;
+  sphere(house, [1.12, 1.47, -1.04], [0.1, 0.14, 0.08], 0xffb94f, { emissive: 0xff8e31, emissiveIntensity: 0.7 });
 }
 
 function buildTree(x, z, scale = 1) {
   const tree = new THREE.Group(); tree.position.set(x, 0, z); tree.scale.setScalar(scale); worldRoot.add(tree);
-  box(tree, [0, 0.55, 0], [0.24, 1.1, 0.24], 0x75503a);
-  const canopy = new THREE.Group(); canopy.position.set(0, 0.86, 0); tree.add(canopy);
-  cone(canopy, [0, 0.36, 0], 0.82, 1.15, 0x398355, 7);
-  cone(canopy, [0.05, 1.02, 0.01], 0.56, 0.95, 0x69a86a, 7);
-  tree.userData.canopy = canopy; tree.userData.windPhase = (x * 0.7 + z * 0.45);
+  const trunk = box(tree, [0, 0.55, 0], [0.24, 1.1, 0.24], 0x75503a);
+  cone(tree, [0, 1.22, 0], 0.82, 1.45, 0x398355, 7);
+  cone(tree, [0.05, 1.95, 0.01], 0.56, 1.2, 0x69a86a, 7);
   return tree;
 }
 
@@ -446,7 +423,6 @@ function buildWildGrass(x, z, seed) {
       [x + Math.cos(angle) * radius, 0.2, z + Math.sin(angle) * radius], [1, 1, 1], false);
     blade.rotation.z = (rng() - 0.5) * 0.5;
     blade.rotation.x = (rng() - 0.5) * 0.5;
-    blade.userData.windBlade = { baseX: blade.rotation.x, baseZ: blade.rotation.z, phase: rng() * Math.PI * 2, sway: 0.025 + rng() * 0.035 };
   }
 }
 
@@ -579,7 +555,7 @@ function buildAmbientLanterns() {
   for (let i = 0; i < 12; i++) {
     const phase = i * 2.1;
     const mote = sphere(worldRoot, [Math.sin(phase) * (3 + i % 3), 1 + (i % 4) * 0.48, Math.cos(phase * 0.7) * 3.4], [0.045, 0.045, 0.045], state.area === 2 ? 0xa5e9ee : 0xffcb71, { emissive: state.area === 2 ? 0x54cde4 : 0xffa438, emissiveIntensity: 0.9 });
-    mote.userData.mote = { phase, base: mote.position.clone() };
+    mote.userData.mote = phase;
   }
 }
 
@@ -673,4 +649,838 @@ function interact() {
       'Quest: The Scrap Beast. Help Ferribit in the Old Gear Ruins.',
       'The summit gate opens. The beacon waits above!',
     ];
-    setMessage(arrivals[previousArea] || ('
+    setMessage(arrivals[previousArea] || ('Welcome to ' + AREAS[state.area] + '.'));
+    return;
+  }
+  if (state.area > 0 && near(state.player, new THREE.Vector3(0, 0, 35.2), 3.3)) {
+    const previousLand = AREAS[state.area - 1];
+    state.area--;
+    state.player.set(0, 0, -31.2); state.player2.set(1.4, 0, -30.2);
+    rebuildWorld();
+    setMessage('You returned to ' + previousLand + '. The forward gate is at the far end of the trail.');
+    return;
+  }
+  if (state.area === 0) setMessage('Explore the village. The red roof is the shop; the blue roof is your house.');
+  else if (state.area < 4) setMessage('Look for the glowing Embermound and press E to begin its encounter.');
+  else setMessage('The summit beacon is just ahead. Press E when you reach it.');
+}
+
+function nearbyBuilding(position) {
+  if (state.area !== 0 || state.interior) return 0;
+  if (Math.hypot(position.x - 5, position.z + 5.95) < 2.25) return 1;
+  if (Math.hypot(position.x + 5, position.z + 4.95) < 2.25) return 2;
+  return 0;
+}
+function near(a, b, distance) { return Math.hypot(a.x - b.x, a.z - b.z) < distance; }
+
+function movesFor(creature) { return MOVE_SETS[creature.type] ?? MOVE_SETS.Fire; }
+function awardXp(creature, amount) {
+  creature.xp = (creature.xp || 0) + amount;
+  const messages = [];
+  while (creature.level < 100 && creature.xp >= creature.level * 5) {
+    creature.xp -= creature.level * 5;
+    creature.level++;
+    creature.maxHp += 4; creature.hp = Math.min(creature.maxHp, creature.hp + 4);
+    messages.push(`${creature.name} reached Lv. ${creature.level}`);
+    const line = EVOLUTION_LINES.find(entries => entries.some(([name]) => name === creature.name));
+    const current = line?.findIndex(([name]) => name === creature.name) ?? -1;
+    const next = line?.[current + 1];
+    if (next && creature.level >= next[1]) {
+      const oldName = creature.name; creature.name = next[0];
+      creature.type = CREATURE_PROFILES[creature.name]?.kind === 'metal' ? 'Metal' : CREATURE_PROFILES[creature.name]?.kind === 'bird' ? 'Water' : CREATURE_PROFILES[creature.name]?.kind === 'shadow' ? 'Dark' : CREATURE_PROFILES[creature.name]?.kind === 'ninja' ? (['Kunyuki','Shinobit','Kagekung'].includes(creature.name) ? 'Fighting' : 'Fire') : 'Fire';
+      if (creature === state.party[0]) syncCompanion();
+      messages.push(`${oldName} evolved into ${creature.name}!`);
+    }
+  }
+  return messages;
+}
+function typeMultiplier(moveType, targetType) {
+  if (TYPE_ADVANTAGE[moveType]?.includes(targetType)) return 1.6;
+  if (TYPE_RESIST[moveType]?.includes(targetType)) return 0.65;
+  return 1;
+}
+function attack(moveIndex, player2Turn = false) {
+  if (!state.battle) return;
+  const lead = state.party[0];
+  if (!lead || lead.hp <= 0) return setMessage('Choose a healthy partner in your PARTY.');
+  const move = movesFor(lead)[moveIndex] ?? movesFor(lead)[0];
+  const [moveName, moveType, power] = move;
+  let multiplier = typeMultiplier(moveType, state.battle.type);
+  if (moveType === lead.type) multiplier *= 1.2;
+  const critical = Math.random() < 0.08 ? 1.5 : 1;
+  const damage = Math.max(1, Math.floor((power + lead.level * 0.8 + Math.random() * 5) * multiplier * critical));
+  state.battle.hp -= damage;
+  const xpMessages = awardXp(lead, 3 + Math.floor(state.battle.level / 3));
+  const effectiveness = multiplier >= 1.6 ? ' It is super effective!' : multiplier <= 0.65 ? ' The foe resists the move.' : '';
+  state.message = `${player2Turn ? 'Player 2 helps! ' : ''}${lead.name} uses ${moveName} for ${damage} damage.${critical > 1 ? ' Critical hit!' : ''}${effectiveness} ${xpMessages.join('. ')}`.trim();
+  if (Math.random() < 0.16 && !state.battle.status) { state.battle.status = moveType === 'Fire' ? 'scorched' : moveType === 'Dark' ? 'shaken' : moveType === 'Water' ? 'soaked' : ''; if (state.battle.status) state.message += ` The foe is ${state.battle.status}!`; }
+  chirp(620 + moveIndex * 90, 0.13);
+  updateInterface(); showMessage(state.message, 2100);
+  if (state.battle.hp <= 0) { victory(); return; }
+  enemyTurn();
+}
+function enemyTurn() {
+  if (!state.battle) return;
+  let lead = state.party[0];
+  if (!lead) return;
+  if (lead.status === 'scorched') { lead.hp = Math.max(0, lead.hp - Math.max(1, Math.floor(lead.maxHp * 0.04))); state.message += ` ${lead.name} takes scorch damage.`; }
+  if (lead.hp === 0) {
+    const next = state.party.findIndex((creature, index) => index > 0 && creature.hp > 0);
+    if (next >= 0) { const [switching] = state.party.splice(next, 1); state.party.unshift(switching); lead = switching; syncCompanion(); state.message += ` ${switching.name} steps in!`; }
+    else { state.message += ' Your team needs a rest at home.'; state.battle = null; state.coins = Math.max(0, state.coins - 5); state.party.forEach(creature => { creature.hp = Math.max(1, Math.ceil(creature.maxHp * 0.25)); }); rebuildWorld(); updateInterface(); showMessage(state.message, 2400); return; }
+  }
+  const base = Math.max(1, Math.floor(state.battle.level * 1.5 + Math.random() * 5 + (lead.status === 'shaken' ? 2 : 0)) - (state.guard ? 5 : 0));
+  lead.hp = Math.max(0, lead.hp - base);
+  state.guard = false;
+  state.message += ` ${state.battle.name} hits back for ${base}.`;
+  if (Math.random() < 0.08 && !lead.status) { lead.status = state.battle.type === 'Fire' ? 'scorched' : 'shaken'; state.message += ` ${lead.name} is ${lead.status}!`; }
+  if (lead.hp === 0) {
+    const next = state.party.findIndex((creature, index) => index > 0 && creature.hp > 0);
+    if (next >= 0) { const [switching] = state.party.splice(next, 1); state.party.unshift(switching); syncCompanion(); state.message += ` ${switching.name} steps in!`; }
+    else { state.message += ' Your team needs a rest at home.'; state.battle = null; state.coins = Math.max(0, state.coins - 5); state.party.forEach(creature => { creature.hp = Math.max(1, Math.ceil(creature.maxHp * 0.25)); }); rebuildWorld(); }
+  }
+  if (state.battle?.status === 'scorched' || state.battle?.status === 'shaken') { state.battle.hp -= Math.max(1, Math.floor(state.battle.maxHp * 0.04)); state.message += ' The foe suffers from its condition.'; if (state.battle.hp <= 0) return victory(); }
+  updateInterface(); showMessage(state.message, 2200);
+}
+function guard() {
+  if (!state.battle) return;
+  state.guard = true; state.message = 'Both players brace for the next strike.'; enemyTurn();
+}
+function capture() {
+  if (!state.battle || state.battle.boss) return;
+  const catchChance = Math.min(0.9, 0.12 + (1 - state.battle.hp / state.battle.maxHp) * 0.9);
+  if (Math.random() < catchChance) {
+    const caught = state.battle;
+    const newPartner = { name: caught.name, type: caught.type, level: caught.level, hp: caught.maxHp, maxHp: caught.maxHp, xp: 0, status: '' };
+    if (!state.discovered.includes(caught.name)) state.discovered.push(caught.name);
+    if (state.party.length < 6) state.party.push(newPartner); else state.box.push(newPartner);
+    state.coins += 4;
+    const completedStep = state.questStep;
+    if (caught.quest) state.questStep = Math.min(4, state.questStep + 1);
+    const reward = caught.quest ? ([8, 12, 15, 0][completedStep] || 0) : 0;
+    state.coins += reward;
+    if (caught.quest && completedStep === 0) state.berries++;
+    if (caught.quest && completedStep === 1) state.tonics++;
+    state.battle = null;
+    const questTitle = ['THE LITTLE THIEF', 'THREE NOTES', 'THE SCRAP BEAST'][completedStep];
+    state.message = caught.quest ? (completedStep < 3 ? `${caught.name} joined your team! Quest complete: ${questTitle}. +${reward} coins.` : `${caught.name} joins the celebration!`) : `${caught.name} ${state.party.includes(newPartner) ? 'joined your team' : 'was sent to your reserve'}! Keep exploring Astra.`;
+    if (caught.quest && completedStep === 0) state.message += ' You found a berry.';
+    if (caught.quest && completedStep === 1) state.message += ' You found a tonic.';
+    chirp(920, 0.22); updateInterface(); rebuildWorld(); showMessage(state.message, 3800); saveGame();
+  } else {
+    state.message = 'It broke free! Lower its HP and try to befriend it again.';
+    updateInterface(); showMessage(state.message, 1800); enemyTurn();
+  }
+}
+function victory() {
+  const boss = state.battle.boss;
+  state.coins += boss ? 40 : 4;
+  const trainingMessages = awardXp(state.party[0], 8 + Math.floor(state.battle.level / 2));
+  state.battle = null;
+  if (boss) { state.questStep = 4; state.message = 'Victory! Astra’s beacon shines again. You saved the summit!'; chirp(1020, 0.4); }
+  else state.message = `Victory! ${trainingMessages.join('. ') || `${state.party[0].name} gains experience.`} You find 4 coins.`;
+  updateInterface(); rebuildWorld(); showMessage(state.message, 4200); saveGame();
+}
+function retreat() {
+  if (!state.battle || state.battle.boss) return;
+  state.battle = null; setMessage('You retreat safely to the trail.'); rebuildWorld();
+}
+function useBerry() {
+  if (!state.berries) return setMessage('You are out of berries. Visit the shop to buy some.');
+  state.berries--; state.party[0].hp = Math.min(state.party[0].maxHp, state.party[0].hp + 12);
+  updateInterface(); setMessage('A berry restores up to 12 HP.');
+}
+function useTonic() {
+  if (state.interior === 2) return restAtHome();
+  if (!state.tonics) return setMessage('You are out of tonics. Visit the shop to buy one.');
+  state.tonics--; state.party[0].hp = Math.min(state.party[0].maxHp, state.party[0].hp + 24); state.party[0].status = '';
+  updateInterface(); setMessage('A tonic restores up to 24 HP and clears conditions.');
+}
+function restAtHome() {
+  if (state.interior !== 2) return useTonic();
+  [...state.party, ...state.box].forEach((beast) => { beast.hp = beast.maxHp; beast.status = ''; });
+  updateInterface(); setMessage('You rested at home. Your whole party is fully healed.'); chirp(660, 0.16);
+}
+function buy(item) {
+  if (state.interior !== 1) return;
+  const cost = item === 'berry' ? 5 : 12;
+  if (state.coins < cost) return setMessage(`A ${item} costs ${cost} coins. You need more.`);
+  state.coins -= cost;
+  if (item === 'berry') state.berries++; else state.tonics++;
+  updateInterface(); setMessage(`You bought a ${item} for ${cost} coins.`); chirp(780, 0.09);
+}
+
+function setPartyOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
+  $('#party-modal').hidden = !open;
+  if (open) renderPartyList(); else $('#party-button').focus();
+}
+function syncCompanion() {
+  if (!companion || companion.name === state.party[0].name) return;
+  const previous = companion.root; previous.removeFromParent(); disposeGroup(previous);
+  companion = makeCreature(state.party[0].name, state.party[0].type, actorRoot, [0, 0, 0]);
+}
+function renderPartyList() {
+  const list = $('#party-list'); list.replaceChildren();
+  const addMember = (creature, index, reserve = false) => {
+    const card = document.createElement('article'); card.className = 'party-member';
+    const name = document.createElement('b'); name.textContent = `${reserve ? 'RESERVE · ' : index === 0 ? 'LEAD · ' : ''}${creature.name}`;
+    const stats = document.createElement('small'); stats.textContent = `${creature.type} · LV ${creature.level} · HP ${creature.hp}/${creature.maxHp}${creature.status ? ` · ${creature.status.toUpperCase()}` : ''}`;
+    const button = document.createElement('button'); button.textContent = reserve ? 'SWAP IN' : index === 0 ? 'LEAD' : 'MAKE LEAD';
+    button.disabled = (!reserve && index === 0) || (state.battle && creature.hp <= 0);
+    button.addEventListener('click', () => choosePartyMember(index, reserve));
+    const bar = document.createElement('div'); bar.className = 'hp-track';
+    const fill = document.createElement('i'); fill.style.width = `${Math.max(0, creature.hp / creature.maxHp * 100)}%`; bar.append(fill);
+    const xp = document.createElement('small'); xp.className = 'xp-line'; xp.textContent = `XP ${creature.xp || 0} / ${creature.level * 5} · ${movesFor(creature).map(move => move[0]).join(' / ')}`;
+    card.append(name, stats, button, bar, xp); list.append(card);
+  };
+  state.party.forEach((creature, index) => addMember(creature, index));
+  state.box.forEach((creature, index) => addMember(creature, index, true));
+}
+function choosePartyMember(index, reserve = false) {
+  if (reserve) {
+    if (state.battle && state.box[index].hp <= 0) return setMessage('That partner needs healing before it can battle.');
+    const newcomer = state.box.splice(index, 1)[0]; state.box.push(state.party.shift()); state.party.unshift(newcomer);
+  } else if (index > 0) {
+    if (state.battle && state.party[index].hp <= 0) return setMessage('That partner needs healing before it can battle.');
+    const [selected] = state.party.splice(index, 1); state.party.unshift(selected);
+  }
+  syncCompanion(); setPartyOpen(false); updateInterface(); saveGame();
+  if (state.battle) enemyTurn(); else showToast(`${state.party[0].name.toUpperCase()} IS LEADING`);
+}
+
+function checkMedals() {
+  for (const medal of MEDALS) {
+    if (!state.medalIds.includes(medal.id) && medal.earned()) {
+      state.medalIds.push(medal.id);
+      if (state.started) showToast(`MEDAL EARNED · ${medal.title.toUpperCase()}`);
+      saveGame();
+    }
+  }
+  if (!$('#medal-modal').hidden) renderMedalBox();
+}
+function renderMedalBox() {
+  const medals = $('#medal-list'), riddles = $('#riddle-list');
+  if (!medals || !riddles) return;
+  medals.replaceChildren(); riddles.replaceChildren();
+  const earned = new Set(state.medalIds);
+  $('#medal-count').textContent = `${state.medalIds.length} / ${MEDALS.length}`;
+  for (const medal of MEDALS) {
+    const tile = document.createElement('article'); tile.className = `medal-tile${earned.has(medal.id) ? ' is-earned' : ''}`;
+    const icon = document.createElement('span'); icon.className = 'medal-icon'; icon.textContent = medal.icon;
+    const title = document.createElement('b'); title.textContent = medal.title;
+    const detail = document.createElement('small'); detail.textContent = earned.has(medal.id) ? medal.detail : `LOCKED · ${medal.detail}`;
+    tile.append(icon, title, detail); medals.append(tile);
+  }
+  for (const riddle of RIDDLES) {
+    const solved = state.riddlesSolved.includes(riddle.id), hinted = state.seenHints.includes(riddle.id);
+    const card = document.createElement('article'); card.className = `riddle-card${solved ? ' is-solved' : ''}`;
+    const title = document.createElement('h4'); title.textContent = riddle.title;
+    const question = document.createElement('p'); question.textContent = riddle.question;
+    const controls = document.createElement('div'); controls.className = 'riddle-controls';
+    const input = document.createElement('input'); input.type = 'text'; input.placeholder = 'Your answer'; input.setAttribute('aria-label', `Answer to ${riddle.title}`); input.disabled = solved;
+    const hint = document.createElement('button'); hint.type = 'button'; hint.textContent = hinted ? 'HINT SHOWN' : 'HINT'; hint.disabled = hinted || solved;
+    const submit = document.createElement('button'); submit.type = 'button'; submit.textContent = solved ? 'SOLVED' : 'ANSWER'; submit.disabled = solved;
+    const hintLine = document.createElement('div'); hintLine.className = 'riddle-hint'; hintLine.textContent = hinted ? `Hint: ${riddle.hint}` : '';
+    const result = document.createElement('div'); result.className = 'riddle-result'; result.textContent = solved ? 'Solved! A new clue has been added to your journal.' : '';
+    hint.addEventListener('click', () => { if (!state.seenHints.includes(riddle.id)) state.seenHints.push(riddle.id); hintLine.textContent = `Hint: ${riddle.hint}`; hint.textContent = 'HINT SHOWN'; hint.disabled = true; saveGame(); });
+    submit.addEventListener('click', () => {
+      const answer = input.value.trim().toLowerCase().replace(/[^a-z]/g, '');
+      if (!answer) { result.textContent = 'Type your answer first.'; return; }
+      if (!riddle.answers.includes(answer)) { result.textContent = 'Not quite. Try another answer or reveal a hint.'; return; }
+      if (!state.riddlesSolved.includes(riddle.id)) state.riddlesSolved.push(riddle.id);
+      saveGame(); result.textContent = 'Solved! A new clue has been added to your journal.'; updateInterface(); showMessage('Riddle solved! Your answer is recorded in the Medal Box.', 2600);
+    });
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit.click(); } });
+    controls.append(input, hint, submit); card.append(title, question, controls, hintLine, result); riddles.append(card);
+  }
+}
+function setMedalBoxOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
+  $('#medal-modal').hidden = !open;
+  if (open) renderMedalBox(); else $('#medal-button').focus();
+}
+
+function updateInterface() {
+  checkMedals();
+  const lead = state.party[0];
+  $('#party-name').textContent = lead.name.toUpperCase();
+  $('#party-level').textContent = `${lead.type.toUpperCase()} · LV ${lead.level}`;
+  $('#party-hp').textContent = `HP ${lead.hp} / ${lead.maxHp}`;
+  $('#party-hp-bar').style.width = `${Math.max(0, 100 * lead.hp / lead.maxHp)}%`;
+  $('#coins').textContent = `◈ ${state.coins}`;
+  $('#co-op-status').textContent = onlineSession.peerPresent ? 'ONLINE PLAYER NEARBY' : onlineSession.roomCode ? `ROOM ${onlineSession.roomCode} · WAITING` : 'OFFLINE · OPEN ONLINE PLAY TO JOIN A FRIEND';
+  $('#location-name').textContent = state.interior === 1 ? 'EMBERFIELD SHOP' : state.interior === 2 ? 'YOUR HOUSE' : AREAS[state.area].toUpperCase();
+  $('#location-weather').textContent = ['SUNNY CLEARING', 'MISTY WOODS', 'RIVER BREEZE', 'OLD STONE RUINS', 'SUMMIT GLOW'][state.area];
+  const quest = QUESTS[state.questStep];
+  $('#quest-name').textContent = quest[0];
+  $('#quest-objective').textContent = quest[1];
+  $('#quest-progress-fill').style.width = `${Math.min(100, state.questStep / 4 * 100)}%`;
+  $('#quest-count').textContent = `ASTRA JOURNAL · ${state.questStep} / 4 CHAPTERS`;
+  updateMapInterface();
+  const battlePanel = $('#battle-panel');
+  battlePanel.hidden = !state.battle;
+  if (state.battle) {
+    const enemy = state.battle;
+    $('#enemy-name').textContent = enemy.name.toUpperCase();
+    $('#enemy-level').textContent = `${enemy.type.toUpperCase()} · LV ${enemy.level}${enemy.status ? ` · ${enemy.status.toUpperCase()}` : ''}`;
+    $('#enemy-hp').textContent = `${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
+    $('#enemy-hp-bar').style.width = `${Math.max(0, 100 * enemy.hp / enemy.maxHp)}%`;
+    const moves = movesFor(state.party[0]);
+    document.querySelectorAll('[data-action="move"]').forEach(button => {
+      const index = Number(button.dataset.move), move = moves[index];
+      if (button.querySelector('kbd')) button.childNodes[1].textContent = ` ${move[0].toUpperCase()} `;
+      else button.textContent = move[0].toUpperCase();
+    });
+  }
+  if (!$('#party-modal').hidden) renderPartyList();
+  const mobileBattle = $('#mobile-battle-controls');
+  mobileBattle.hidden = !state.battle;
+  $('#mobile-controls').style.display = !state.started || state.battle ? 'none' : '';
+  const building = nearbyBuilding(state.player);
+  const controls = state.interior === 1 ? '1 BUY BERRY · 2 BUY TONIC · E EXIT' : state.interior === 2 ? 'R REST AND HEAL · E EXIT' : state.battle ? '1–4 MOVES · G GUARD · C BEFRIEND · TAB SWITCH · R RETREAT' : 'WASD MOVE · SPACE JUMP · SHIFT CROUCH · E EXPLORE';
+  $('#controls-copy').innerHTML = controls.replaceAll(' · ', ' <b>·</b> ');
+  $('#connection-pill').innerHTML = state.battle ? '<i></i> IN BATTLE' : state.interior ? '<i></i> ' + (state.interior === 1 ? 'EMBERFIELD SHOP' : 'YOUR HOUSE') : onlineSession.peerPresent ? '<i></i> ONLINE · 2 PLAYERS' : onlineSession.roomCode ? '<i></i> ONLINE · WAITING' : '<i></i> OFFLINE';
+  $('#connection-pill').classList.toggle('in-battle', Boolean(state.battle));
+  if (state.interior === 1) {
+    document.querySelector('[data-mobile="berry"]').textContent = 'BUY BERRY';
+    document.querySelector('[data-mobile="tonic"]').textContent = 'BUY TONIC';
+    document.querySelector('[data-mobile="interact"]').textContent = 'EXIT';
+  } else if (state.interior === 2) {
+    document.querySelector('[data-mobile="berry"]').textContent = 'REST';
+    document.querySelector('[data-mobile="tonic"]').textContent = 'TONIC';
+    document.querySelector('[data-mobile="interact"]').textContent = 'EXIT';
+  } else {
+    document.querySelector('[data-mobile="berry"]').textContent = 'BERRY';
+    document.querySelector('[data-mobile="tonic"]').textContent = 'TONIC';
+    document.querySelector('[data-mobile="interact"]').textContent = 'ACTION';
+  }
+}
+
+function updateMapInterface() {
+  const quest = QUESTS[state.questStep];
+  $('#map-current-location').textContent = AREAS[state.area].toUpperCase();
+  $('#map-current-quest').textContent = quest[0];
+  $('#map-quest-objective').textContent = quest[1];
+  document.querySelectorAll('.map-zone').forEach((zone) => {
+    const index = Number(zone.dataset.zone);
+    zone.classList.toggle('is-current', index === state.area);
+    zone.classList.toggle('is-complete', index < state.questStep);
+    zone.classList.toggle('is-locked', index > state.area && index > state.questStep);
+  });
+  updateMapPosition();
+}
+
+function updateMapPosition() {
+  const bounds = [[61, 307, 188, 142], [244, 157, 200, 151], [422, 296, 202, 143], [611, 145, 198, 147], [612, 24, 196, 129]][state.area];
+  const [left, top, width, height] = bounds;
+  const x = left + THREE.MathUtils.clamp((state.player.x + 35) / 70, 0.08, 0.92) * width;
+  const y = top + THREE.MathUtils.clamp((35 - state.player.z) / 70, 0.08, 0.92) * height;
+  $('#map-player-marker').setAttribute('transform', `translate(${x} ${y})`);
+}
+
+function setMapOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
+  $('#world-map').hidden = !open;
+  if (open) { updateMapInterface(); $('#map-close').focus(); }
+  else $('#map-button').focus();
+}
+
+function buildFieldGuide() {
+  const grid = $('#guide-grid');
+  if (grid.childElementCount) return;
+  FIELD_GUIDE_ART.forEach(([title, file, caption]) => {
+    const entry = document.createElement('button');
+    entry.className = 'guide-entry'; entry.type = 'button';
+    const image = document.createElement('img');
+    image.src = `${import.meta.env.BASE_URL}field-guide/${file}`;
+    image.alt = `${title} concept art`; image.loading = 'lazy';
+    const heading = document.createElement('b'); heading.textContent = title.toUpperCase();
+    const description = document.createElement('small'); description.textContent = caption;
+    entry.append(image, heading, description);
+    entry.addEventListener('click', () => {
+      $('#guide-viewer-title').textContent = title;
+      $('#guide-viewer-image').src = image.src;
+      $('#guide-viewer-image').alt = `${title}: ${caption}`;
+      $('#guide-viewer-caption').textContent = caption;
+      $('#guide-viewer').hidden = false;
+      $('#guide-viewer-close').focus();
+    });
+    grid.append(entry);
+  });
+}
+
+function setGuideOpen(open) {
+  if (open && document.pointerLockElement) document.exitPointerLock();
+  if (open) buildFieldGuide();
+  $('#guide-modal').hidden = !open;
+  $('#guide-viewer').hidden = true;
+  if (open) $('#guide-close').focus(); else $('#guide-button').focus();
+}
+
+function setOnlineStatus(message) { $('#online-status').textContent = message; }
+function showRoomCode() {
+  $('#active-room').hidden = !onlineSession.roomCode;
+  $('#active-room-code').textContent = onlineSession.roomCode || '------';
+  $('#leave-room').disabled = !onlineSession.socket;
+}
+function applyPeerPosition(message) {
+  if (!message) return;
+  if (message.area !== state.area) {
+    state.area = THREE.MathUtils.clamp(message.area, 0, 4);
+    state.questStep = THREE.MathUtils.clamp(message.questStep ?? state.questStep, 0, 4);
+    state.player.set(0, 0, 33);
+    rebuildWorld();
+  }
+  state.questStep = Math.max(state.questStep, THREE.MathUtils.clamp(message.questStep ?? state.questStep, 0, 4));
+  onlineSession.peerTarget = new THREE.Vector3(message.x, 0, message.z);
+  onlineSession.peerYaw = message.yaw || 0;
+  state.jumpY[1] = message.jump || 0;
+  state.crouch2 = Boolean(message.crouch);
+  onlineSession.peerPresent = true;
+  playerTwo.root.visible = true;
+  updateInterface();
+}
+function handleOnlineMessage(message) {
+  if (message.type === 'room-error') {
+    setOnlineStatus(message.message || 'Could not join that room.');
+    $('#host-room').disabled = false; $('#join-room').disabled = false;
+    onlineSession.socket?.close(); return;
+  }
+  if (message.type === 'room-created') {
+    onlineSession.connected = true; onlineSession.roomCode = message.room; onlineSession.playerId = message.playerId;
+    setOnlineStatus('Room is ready. Share the code with your friend.'); showRoomCode(); updateInterface(); return;
+  }
+  if (message.type === 'room-joined') {
+    onlineSession.connected = true; onlineSession.roomCode = message.room; onlineSession.playerId = message.playerId;
+    onlineSession.peerPresent = true; playerTwo.root.visible = true;
+    if (message.area !== state.area) { state.area = message.area; state.questStep = message.questStep || 0; rebuildWorld(); }
+    if (message.peer) state.player.set(message.peer.x + 1.8, 0, message.peer.z + 1.8);
+    applyPeerPosition(message.peer); setOnlineStatus('Joined! You are together in Astra.'); showRoomCode(); updateInterface(); return;
+  }
+  if (message.type === 'peer-joined') {
+    setOnlineStatus('Your friend joined Astra. Explore together!');
+    onlineSession.peerPresent = true; playerTwo.root.visible = true;
+    if (message.peer) applyPeerPosition(message.peer); else updateInterface();
+    return;
+  }
+  if (message.type === 'peer-move') { applyPeerPosition(message); return; }
+  if (message.type === 'peer-left') {
+    onlineSession.peerPresent = false; onlineSession.peerTarget = null; playerTwo.root.visible = false;
+    setOnlineStatus('Your friend left. Share the room code to invite someone else.'); updateInterface();
+  }
+}
+function connectOnline(mode, code = '') {
+  if (onlineSession.socket) return;
+  if (location.hostname.endsWith('.github.io')) {
+    setOnlineStatus('This GitHub Pages launch is solo. Online rooms need a separate live game server.');
+    return;
+  }
+  if (!state.started) startGame();
+  setOnlineStatus('Connecting to the online room server…');
+  $('#host-room').disabled = true; $('#join-room').disabled = true;
+  const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const socket = new WebSocket(`${scheme}//${location.host}/multiplayer`);
+  onlineSession.socket = socket;
+  socket.addEventListener('open', () => {
+    onlineSession.connected = true;
+    socket.send(JSON.stringify(mode === 'host' ? {
+      type: 'create-room', x: state.player.x, z: state.player.z, yaw: playerOne.root.rotation.y,
+      area: state.area, questStep: state.questStep,
+    } : { type: 'join-room', room: code }));
+  });
+  socket.addEventListener('message', event => {
+    try { handleOnlineMessage(JSON.parse(event.data)); }
+    catch { setOnlineStatus('Could not read the room response.'); }
+  });
+  socket.addEventListener('error', () => setOnlineStatus('Online server is unavailable. Start the online server or publish the game server first.'));
+  socket.addEventListener('close', () => {
+    onlineSession.socket = null; onlineSession.connected = false; onlineSession.roomCode = '';
+    onlineSession.peerPresent = false; onlineSession.peerTarget = null; onlineSession.playerId = 0;
+    playerTwo.root.visible = false; showRoomCode();
+    $('#host-room').disabled = false; $('#join-room').disabled = false;
+    updateInterface();
+  });
+  showRoomCode();
+}
+function leaveOnlineRoom() {
+  const socket = onlineSession.socket;
+  if (!socket) return;
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'leave' }));
+  socket.close();
+}
+
+function setMessage(message) { state.message = message; showMessage(message); updateInterface(); }
+function showMessage(message, ms = 2600) {
+  $('#message-text').textContent = message;
+  const card = $('#message-card'); card.classList.add('visible');
+  clearTimeout(state.messageTimer);
+  state.messageTimer = setTimeout(() => card.classList.remove('visible'), ms);
+}
+function showToast(message) {
+  const toast = $('#toast'); toast.textContent = message; toast.classList.add('show');
+  clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => toast.classList.remove('show'), 1900);
+}
+
+function updateActors(delta) {
+  const actorBoundary = state.interior ? 3.9 : 36;
+  const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
+    (keyDown.has('w') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
+  if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden || !$('#medal-modal').hidden) p1Input.set(0, 0);
+  const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
+    if (input.lengthSq() > 1) input.normalize();
+    const target = new THREE.Vector3();
+    if (input.lengthSq() > 0.005 && !state.battle) {
+      vectorForward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+      vectorRight.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+      target.addScaledVector(vectorForward, input.y).addScaledVector(vectorRight, input.x).multiplyScalar(speed);
+      const desiredYaw = Math.atan2(-target.x, -target.z);
+      actor.root.rotation.y += angleDiff(desiredYaw, actor.root.rotation.y) * Math.min(1, delta * 10);
+    }
+    velocity.lerp(target, Math.min(1, delta * (target.lengthSq() ? 9 : 7)));
+    previousPosition.copy(position);
+    position.addScaledVector(velocity, delta);
+    position.x = THREE.MathUtils.clamp(position.x, -actorBoundary, actorBoundary);
+    position.z = THREE.MathUtils.clamp(position.z, -actorBoundary, actorBoundary);
+    if (!state.interior && state.area === 0) {
+      const shopOverlap = Math.abs(position.x - 5) < 1.45 && Math.abs(position.z + 5) < 1.25;
+      const homeOverlap = Math.abs(position.x + 5) < 1.45 && Math.abs(position.z + 4) < 1.25;
+      if (shopOverlap || homeOverlap) { position.copy(previousPosition); velocity.set(0, 0, 0); }
+    }
+    return velocity.length();
+  };
+  const old1 = new THREE.Vector3();
+  const moving1 = applyMove(p1Input, state.player, state.velocity, 4.25, old1, playerOne);
+  syncCompanion();
+  let moving2 = 0;
+  if (onlineSession.peerPresent && onlineSession.peerTarget) {
+    const previousPeerPosition = state.player2.clone();
+    state.player2.lerp(onlineSession.peerTarget, 1 - Math.exp(-13 * delta));
+    playerTwo.root.rotation.y += angleDiff(onlineSession.peerYaw, playerTwo.root.rotation.y) * Math.min(1, delta * 12);
+    moving2 = previousPeerPosition.distanceTo(state.player2) / Math.max(delta, 0.001);
+  }
+  state.wildCooldown = Math.max(0, state.wildCooldown - delta);
+  const inTallGrass = !state.interior && [[-16, 15], [17, 3], [-17, -20]].some(([x, z]) => near(state.player, new THREE.Vector3(x, 0, z), 5.6));
+  if (inTallGrass && moving1 > 0.5 && !state.battle) {
+    state.wildTravel += moving1 * delta;
+    if (state.wildTravel > 4.5) {
+      state.wildTravel = 0;
+      if (state.wildCooldown <= 0 && Math.random() < 0.28) {
+        const wilds = [
+          [['Mosslet', 'Nature'], ['Puffern', 'Wind'], ['Embermound', 'Fire'], ['Scampik', 'Fire'], ['Kunyuki', 'Fighting']],
+          [['Nipkit', 'Dark'], ['Nipclaw', 'Dark'], ['Nipreign', 'Dark'], ['Mosslet', 'Nature'], ['Fernhare', 'Nature'], ['Ninjaskorch', 'Fire'], ['Shinobit', 'Fighting']],
+          [['Tititoe', 'Water'], ['Tititide', 'Water'], ['Tititornado', 'Water'], ['Tititan', 'Water'], ['Puffern', 'Wind'], ['Reedling', 'Water']],
+          [['Ferribit', 'Metal'], ['Ferrigon', 'Metal'], ['Ferradrax', 'Metal'], ['Kagekung', 'Fighting'], ['Mosslet', 'Nature'], ['Glimmerbug', 'Light']],
+          [['Cindercub', 'Fire'], ['Puffern', 'Wind'], ['Ashwing', 'Fire'], ['Blazzip', 'Fire'], ['Voltrax', 'Fire'], ['Pyrovolt', 'Fire'], ['Kageblaze', 'Fire']],
+        ][state.area];
+        const [name, type] = wilds[Math.floor(Math.random() * wilds.length)];
+        state.wildCooldown = 12;
+        startEncounter(name, type);
+      }
+    }
+  } else if (!inTallGrass) state.wildTravel = 0;
+  playerTwo.root.visible = onlineSession.peerPresent;
+  state.running = moving1 > 0.18;
+  state.walkPhase += moving1 * delta * 2.5;
+  state.walkPhase2 += moving2 * delta * 2.5;
+  animateAdventurer(playerOne, state.player, moving1, state.walkPhase, delta);
+  animateAdventurer(playerTwo, state.player2, moving2, state.walkPhase2, delta);
+  const forward = new THREE.Vector3(Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  const right = new THREE.Vector3(Math.cos(state.yaw), 0, Math.sin(state.yaw));
+  companion.root.position.copy(state.player).addScaledVector(forward, 1.3).addScaledVector(right, 0.85);
+  animateCreature(companion, performance.now(), delta);
+}
+
+function animateAdventurer(actor, position, speed, phase, delta) {
+  const playerIndex = actor === playerTwo ? 1 : 0;
+  const crouching = playerIndex === 0 ? (keyDown.has('shift') || touchState.crouch) : state.crouch2;
+  const jumpY = state.jumpY[playerIndex];
+  const motion = actor.animation;
+  const airborne = jumpY > 0.05;
+  if (motion.airborne && !airborne) motion.landing = 1;
+  motion.airborne = airborne;
+  motion.landing = Math.max(0, motion.landing - delta * 3.8);
+  motion.crouch = THREE.MathUtils.damp(motion.crouch, crouching ? 1 : 0, 10, delta);
+  const crouch = motion.crouch;
+  const walk = THREE.MathUtils.clamp((speed - 0.12) / 2.2, 0, 1);
+  const stride = Math.sin(phase * 1.12);
+  const strideLift = Math.abs(Math.sin(phase * 1.12 * 2));
+  const idle = performance.now() * 0.0018;
+  const jumpPose = THREE.MathUtils.clamp(jumpY * 0.8, 0, 1);
+  const landing = motion.landing;
+  actor.root.position.set(position.x, jumpY + walk * strideLift * 0.065 - landing * 0.07, position.z);
+  actor.root.scale.set(1 + landing * 0.055, 1 - crouch * 0.22 - landing * 0.1, 1 + landing * 0.055);
+  actor.torso.position.y = Math.sin(idle) * 0.012 + walk * strideLift * 0.018;
+  actor.torso.rotation.x = -walk * 0.1 + crouch * 0.28 - jumpPose * 0.1 + Math.sin(idle) * 0.012;
+  actor.torso.rotation.z = -stride * walk * 0.035;
+  const swing = stride * walk * (speed > 3.2 ? 0.62 : 0.46);
+  actor.armLeft.rotation.x = swing - crouch * 0.72 + jumpPose * 0.85 + Math.sin(idle) * 0.035;
+  actor.armRight.rotation.x = -swing - crouch * 0.72 + jumpPose * 0.85 - Math.sin(idle) * 0.035;
+  actor.armLeft.rotation.z = -jumpPose * 0.38 - crouch * 0.08 - stride * walk * 0.04;
+  actor.armRight.rotation.z = jumpPose * 0.38 + crouch * 0.08 + stride * walk * 0.04;
+  actor.legLeft.rotation.x = -swing * 0.8 + crouch * 0.25 - jumpPose * 0.25;
+  actor.legRight.rotation.x = swing * 0.8 + crouch * 0.25 - jumpPose * 0.25;
+  actor.kneeLeft.rotation.x = Math.max(0, Math.sin(phase * 1.12 + Math.PI)) * walk * 0.62 + crouch * 0.72 + jumpPose * 0.18;
+  actor.kneeRight.rotation.x = Math.max(0, Math.sin(phase * 1.12)) * walk * 0.62 + crouch * 0.72 + jumpPose * 0.18;
+}
+function angleDiff(target, current) { return Math.atan2(Math.sin(target - current), Math.cos(target - current)); }
+
+function updateCamera(delta) {
+  const midpoint = onlineSession.peerPresent
+    ? new THREE.Vector3((state.player.x + state.player2.x) * 0.5, 0, (state.player.z + state.player2.z) * 0.5)
+    : new THREE.Vector3(state.player.x, 0, state.player.z);
+  if (state.firstPerson) {
+    desiredCamera.set(state.player.x, 1.68, state.player.z);
+    lookTarget.set(desiredCamera.x - Math.sin(state.yaw) * Math.cos(state.pitch) * 10,
+      desiredCamera.y + Math.sin(state.pitch) * 10, desiredCamera.z - Math.cos(state.yaw) * Math.cos(state.pitch) * 10);
+  } else {
+    const horizontal = state.distance * Math.cos(state.pitch);
+    if (state.battle) midpoint.add(new THREE.Vector3(Math.sin(state.yaw) * 1.8, 0, -Math.cos(state.yaw) * 1.8));
+    desiredCamera.set(midpoint.x + Math.sin(state.yaw) * horizontal, 2.7 + state.distance * Math.sin(state.pitch), midpoint.z + Math.cos(state.yaw) * horizontal);
+    lookTarget.set(midpoint.x, 0.65, midpoint.z);
+  }
+  camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * delta));
+  camera.lookAt(lookTarget);
+}
+
+function frame(now) {
+  const delta = Math.min(0.045, Math.max(0.001, (now - lastFrame) / 1000)); lastFrame = now;
+  for (let i = 0; i < 2; i++) {
+    if (i === 1 && onlineSession.peerPresent) continue;
+    if (state.jumpY[i] > 0 || state.jumpV[i] > 0) {
+      state.jumpV[i] -= 18 * delta;
+      state.jumpY[i] = Math.max(0, state.jumpY[i] + state.jumpV[i] * delta);
+      if (state.jumpY[i] === 0) state.jumpV[i] = 0;
+    }
+  }
+  if (!state.battle) updateActors(delta);
+  else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); animateCreature(companion, now, delta, true); }
+  animateCreature(questCreature, now, delta);
+  animateCreature(battleCreature, now, delta, true);
+  worldRoot.children.forEach((object) => {
+    if (object.userData.mote !== undefined) {
+      const drift = now * 0.001 + object.userData.mote;
+      object.position.y += Math.sin(drift) * 0.0007;
+      object.position.x += Math.cos(drift * 0.43) * 0.0004;
+      object.material.emissiveIntensity = 0.65 + (0.5 + 0.5 * Math.sin(drift * 1.7)) * 0.45;
+    }
+  });
+  if (waterMesh) waterMesh.position.x = Math.sin(now * 0.001) * 0.06;
+  if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
+  if (returnPortalMesh) { const pulse = 1 + Math.sin(now * 0.0025 + 1.2) * 0.08; returnPortalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
+  updateCamera(delta);
+  updateMapPosition();
+  if (onlineSession.connected && onlineSession.roomCode && onlineSession.socket?.readyState === WebSocket.OPEN && now - onlineSession.lastSent > 66) {
+    onlineSession.lastSent = now;
+    onlineSession.socket.send(JSON.stringify({
+      type: 'move', x: state.player.x, z: state.player.z, yaw: playerOne.root.rotation.y,
+      area: state.area, questStep: state.questStep, jump: state.jumpY[0], crouch: keyDown.has('shift') || touchState.crouch,
+    }));
+  }
+  renderer.render(scene, camera);
+  processPressedKeys();
+  if (state.started && now - state.lastSave > 15000) { saveGame(); state.lastSave = now; }
+  requestAnimationFrame(frame);
+}
+
+function processPressedKeys() {
+  if (!$('#medal-modal').hidden) { if (pressed.delete('escape')) setMedalBoxOpen(false); return; }
+  if (!$('#party-modal').hidden) {
+    if (pressed.delete('escape') || pressed.delete('tab')) setPartyOpen(false);
+    return;
+  }
+  if (!$('#guide-modal').hidden) {
+    if (pressed.delete('escape')) {
+      if (!$('#guide-viewer').hidden) $('#guide-viewer').hidden = true;
+      else setGuideOpen(false);
+    }
+    return;
+  }
+  if (!$('#world-map').hidden) {
+    if (pressed.delete('m') || pressed.delete('escape')) setMapOpen(false);
+    return;
+  }
+  if (pressed.delete('m')) { setMapOpen(true); return; }
+  if (pressed.delete('tab')) { setPartyOpen(true); return; }
+  if (pressed.delete('e')) interact();
+  if (pressed.delete(' ') && !state.battle && state.jumpY[0] === 0) state.jumpV[0] = 6.4;
+  if (pressed.delete('f5')) { state.firstPerson = !state.firstPerson; playerOne.root.visible = !state.firstPerson; state.pitch = state.firstPerson ? 0 : 0.42; showToast(state.firstPerson ? 'FIRST PERSON' : 'THIRD PERSON'); }
+  if (pressed.delete('f6')) { state.yaw = 0; state.pitch = 0.42; state.distance = 16; showToast('CAMERA RESET'); }
+  if (pressed.delete('1')) state.battle ? attack(0) : state.interior === 1 ? buy('berry') : useBerry();
+  if (pressed.delete('2')) state.battle ? attack(1) : state.interior === 1 ? buy('tonic') : useTonic();
+  if (pressed.delete('3') && state.battle) attack(2);
+  if (pressed.delete('4') && state.battle) attack(3);
+  if (pressed.delete('g') || pressed.delete('h')) guard();
+  if (pressed.delete('c') || pressed.delete('b')) capture();
+  if (pressed.delete('r')) { if (state.battle) retreat(); else if (state.interior === 2) restAtHome(); }
+  if (pressed.delete('y') || pressed.delete('escape')) retreat();
+}
+
+function doBattleAction(action, moveIndex = 0) {
+  if (action === 'move') attack(moveIndex);
+  if (action === 'guard') guard();
+  if (action === 'capture') capture();
+  if (action === 'run') retreat();
+  if (action === 'party') setPartyOpen(true);
+}
+
+function startGame() {
+  state.started = true;
+  gameEl.classList.add('game-started');
+  $('#welcome').classList.add('dismissed');
+  if (!restoreGame()) showMessage('Your journey begins in Astra. Explore the village and look for the trail gate.', 4000);
+  updateInterface();
+  saveGame();
+}
+function saveGame() {
+  try {
+    localStorage.setItem('emberbound-save', JSON.stringify({ area: state.area, questStep: state.questStep, party: state.party, box: state.box, discovered: state.discovered, riddlesSolved: state.riddlesSolved, seenHints: state.seenHints, medalIds: state.medalIds, berries: state.berries, tonics: state.tonics, coins: state.coins }));
+    $('#connection-pill').title = 'Journey autosaves in this browser';
+  } catch { /* private browsing can disable local storage */ }
+}
+function restoreGame() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('emberbound-save') || 'null');
+    if (!saved || !Array.isArray(saved.party) || !saved.party.length) return false;
+    state.area = THREE.MathUtils.clamp(Number(saved.area) || 0, 0, 4);
+    state.questStep = THREE.MathUtils.clamp(Number(saved.questStep) || 0, 0, 4);
+    state.party = saved.party.slice(0, 6); state.box = Array.isArray(saved.box) ? saved.box : [];
+    state.discovered = Array.isArray(saved.discovered) ? saved.discovered : [];
+    state.riddlesSolved = Array.isArray(saved.riddlesSolved) ? saved.riddlesSolved.filter(id => RIDDLES.some(riddle => riddle.id === id)) : [];
+    state.seenHints = Array.isArray(saved.seenHints) ? saved.seenHints.filter(id => RIDDLES.some(riddle => riddle.id === id)) : [];
+    state.medalIds = Array.isArray(saved.medalIds) ? saved.medalIds.filter(id => MEDALS.some(medal => medal.id === id)) : [];
+    for (const creature of [...state.party, ...state.box]) { creature.status ??= ''; creature.xp ??= 0; creature.maxHp ??= 23; creature.hp ??= creature.maxHp; creature.level ??= 1; }
+    if (!state.party.some(creature => creature.hp > 0)) state.party[0].hp = Math.max(1, Math.ceil(state.party[0].maxHp * 0.25));
+    state.berries = saved.berries ?? 3; state.tonics = saved.tonics ?? 2; state.coins = saved.coins ?? 20;
+    if (state.area) { state.player.set(0, 0, 33); state.player2.set(1.4, 0, 34); }
+    rebuildWorld(); showMessage('Welcome back. Your Astra journey is saved in this browser.', 3200); return true;
+  } catch { return false; }
+}
+
+function chirp(frequency, duration) {
+  if (!soundEnabled) return;
+  try {
+    audioContext ??= new AudioContext();
+    const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
+    oscillator.type = 'sine'; oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.07, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+    oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.start(); oscillator.stop(audioContext.currentTime + duration);
+  } catch { /* audio is optional */ }
+}
+
+$('#start-button').addEventListener('click', startGame);
+$('#map-button').addEventListener('click', () => setMapOpen(true));
+$('#map-close').addEventListener('click', () => setMapOpen(false));
+$('#world-map').addEventListener('click', (event) => { if (event.target === $('#world-map')) setMapOpen(false); });
+$('#guide-button').addEventListener('click', () => setGuideOpen(true));
+$('#guide-close').addEventListener('click', () => setGuideOpen(false));
+$('#guide-modal').addEventListener('click', (event) => { if (event.target === $('#guide-modal')) setGuideOpen(false); });
+$('#guide-viewer-close').addEventListener('click', () => { $('#guide-viewer').hidden = true; });
+$('#guide-viewer').addEventListener('click', (event) => { if (event.target === $('#guide-viewer')) $('#guide-viewer').hidden = true; });
+$('#party-button').addEventListener('click', () => setPartyOpen(true));
+$('#party-close').addEventListener('click', () => setPartyOpen(false));
+$('#party-modal').addEventListener('click', (event) => { if (event.target === $('#party-modal')) setPartyOpen(false); });
+$('#medal-button').addEventListener('click', () => setMedalBoxOpen(true));
+$('#medal-close').addEventListener('click', () => setMedalBoxOpen(false));
+$('#medal-modal').addEventListener('click', (event) => { if (event.target === $('#medal-modal')) setMedalBoxOpen(false); });
+$('#online-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
+$('#online-close').addEventListener('click', () => { $('#online-modal').hidden = true; });
+$('#host-room').addEventListener('click', () => connectOnline('host'));
+$('#join-room').addEventListener('click', () => {
+  const code = $('#room-code-input').value.trim().toUpperCase();
+  if (code.length !== 6) return setOnlineStatus('Enter the six-character room code from your friend.');
+  connectOnline('join', code);
+});
+$('#room-code-input').addEventListener('input', event => { event.target.value = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+$('#leave-room').addEventListener('click', leaveOnlineRoom);
+$('#copy-room').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(onlineSession.roomCode); setOnlineStatus('Room code copied. Send it to your friend.'); }
+  catch { setOnlineStatus(`Share this room code: ${onlineSession.roomCode}`); }
+});
+$('#sound-toggle').addEventListener('click', () => {
+  soundEnabled = !soundEnabled; $('#sound-toggle').textContent = soundEnabled ? '♫' : '♪';
+  if (soundEnabled) chirp(780, 0.1); showToast(soundEnabled ? 'SOUND ON' : 'SOUND OFF');
+});
+$('#help-button').addEventListener('click', () => { $('#help-popover').hidden = !$('#help-popover').hidden; });
+$('#close-help').addEventListener('click', () => { $('#help-popover').hidden = true; });
+document.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => doBattleAction(button.dataset.action, Number(button.dataset.move || 0))));
+document.querySelector('[data-mobile="interact"]').addEventListener('pointerdown', (event) => { event.preventDefault(); interact(); });
+document.querySelector('[data-mobile="berry"]').addEventListener('pointerdown', (event) => { event.preventDefault(); if (state.interior === 1) buy('berry'); else if (state.interior === 2) restAtHome(); else useBerry(); });
+document.querySelector('[data-mobile="tonic"]').addEventListener('pointerdown', (event) => { event.preventDefault(); if (state.interior === 1) buy('tonic'); else useTonic(); });
+document.querySelector('[data-mobile="jump"]').addEventListener('pointerdown', (event) => { event.preventDefault(); if (!state.battle && state.jumpY[0] === 0) state.jumpV[0] = 6.4; });
+const crouchButton = document.querySelector('[data-mobile="crouch"]');
+crouchButton.addEventListener('pointerdown', (event) => { event.preventDefault(); touchState.crouch = true; crouchButton.setPointerCapture(event.pointerId); });
+for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) crouchButton.addEventListener(eventName, () => { touchState.crouch = false; });
+
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'f5', 'f6', 'escape', 'tab'].includes(key)) event.preventDefault();
+  if (key === 'escape' && document.pointerLockElement) document.exitPointerLock();
+  if (!keyDown.has(key)) pressed.add(key);
+  keyDown.add(key);
+});
+window.addEventListener('keyup', (event) => keyDown.delete(event.key.toLowerCase()));
+window.addEventListener('blur', () => keyDown.clear());
+
+renderer?.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
+renderer?.domElement.addEventListener('pointerdown', (event) => {
+  if (event.button === 2) {
+    event.preventDefault();
+    if (document.pointerLockElement === renderer.domElement) return;
+    const beginDragFallback = () => {
+      pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      renderer.domElement.setPointerCapture(event.pointerId);
+    };
+    try {
+      const request = renderer.domElement.requestPointerLock?.();
+      if (!request) beginDragFallback();
+      else request.catch?.(beginDragFallback);
+    } catch { beginDragFallback(); }
+  }
+});
+renderer?.domElement.addEventListener('pointermove', (event) => {
+  if (document.pointerLockElement === renderer.domElement) {
+    state.yaw = Math.atan2(Math.sin(state.yaw - event.movementX * 0.006), Math.cos(state.yaw - event.movementX * 0.006));
+    state.pitch = THREE.MathUtils.clamp(state.pitch - event.movementY * 0.004, 0.06, 1.12);
+    return;
+  }
+  if (!pointerLook || event.pointerId !== pointerLook.id) return;
+  state.yaw = Math.atan2(Math.sin(state.yaw - (event.clientX - pointerLook.x) * 0.006), Math.cos(state.yaw - (event.clientX - pointerLook.x) * 0.006));
+  state.pitch = THREE.MathUtils.clamp(state.pitch - (event.clientY - pointerLook.y) * 0.004, 0.06, 1.12);
+  pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === renderer?.domElement;
+  gameEl.classList.toggle('pointer-locked', locked);
+  pointerLook = null;
+  if (locked) showToast('MOUSE LOCKED · ESC TO RELEASE');
+});
+renderer?.domElement.addEventListener('pointerup', (event) => { if (pointerLook?.id === event.pointerId) pointerLook = null; });
+renderer?.domElement.addEventListener('pointercancel', () => { pointerLook = null; });
+renderer?.domElement.addEventListener('lostpointercapture', () => { pointerLook = null; });
+renderer?.domElement.addEventListener('wheel', (event) => { if (!state.firstPerson) state.distance = THREE.MathUtils.clamp(state.distance + event.deltaY * 0.012, 7, 34); }, { passive: true });
+
+const stick = $('#virtual-stick'), knob = $('#stick-knob');
+stick.addEventListener('pointerdown', (event) => { event.preventDefault(); touchState.stickId = event.pointerId; stick.setPointerCapture(event.pointerId); moveStick(event); });
+stick.addEventListener('pointermove', (event) => { if (event.pointerId === touchState.stickId) moveStick(event); });
+stick.addEventListener('pointerup', releaseStick);
+stick.addEventListener('pointercancel', releaseStick);
+function moveStick(event) {
+  const rect = stick.getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
+  const radius = rect.width * 0.37, length = Math.hypot(dx, dy), scale = length > radius ? radius / length : 1;
+  touchState.stick.set(dx * scale / radius, dy * scale / radius);
+  knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+}
+function releaseStick(event) {
+  if (event.pointerId !== touchState.stickId) return;
+  touchState.stickId = null; touchState.stick.set(0, 0); knob.style.transform = '';
+}
+
+gameEl.classList.toggle('touch-device', navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
+window.addEventListener('resize', () => {
+  if (!renderer) return;
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(innerWidth, innerHeight);
+});
