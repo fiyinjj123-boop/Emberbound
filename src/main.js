@@ -100,7 +100,7 @@ try {
   $('#message-card').classList.add('visible');
 }
 
-let scene, worldRoot, actorRoot, playerOne, playerTwo, companion, companionTail, companionEars = [], questCreature, battleCreature, waterMesh, portalMesh;
+let scene, worldRoot, actorRoot, playerOne, playerTwo, companion, companionTail, companionEars = [], questCreature, battleCreature, waterMesh, portalMesh, returnPortalMesh;
 let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, audioContext;
 const biomeTextureNames = ['emberfield', 'whisperwood', 'moonlit-creek', 'gear-ruins', 'summit'];
 const biomeTextures = [];
@@ -501,13 +501,35 @@ function buildTerrain() {
   buildAmbientLanterns();
 }
 
+function addGateSign(parent, headline, subtitle) {
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 144;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#10232ce8'; context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = '#f5d08b'; context.lineWidth = 7; context.strokeRect(5, 5, 502, 134);
+  context.fillStyle = '#fff0cd'; context.textAlign = 'center'; context.font = 'bold 38px Georgia';
+  context.fillText(headline, 256, 60, 480);
+  context.fillStyle = '#a9ddd6'; context.font = 'bold 23px Arial';
+  context.fillText(subtitle, 256, 105, 480);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  sign.position.set(0, 3.15, 0); sign.scale.set(3.6, 1.02, 1); parent.add(sign);
+}
+function makeGate(z, destination, returning = false) {
+  const gate = new THREE.Group(); gate.position.set(0, 0, z); worldRoot.add(gate);
+  const stone = returning ? 0x638e83 : 0x8e7358;
+  box(gate, [-0.94, 1.13, 0], [0.24, 2.25, 0.32], stone);
+  box(gate, [0.94, 1.13, 0], [0.24, 2.25, 0.32], stone);
+  box(gate, [0, 2.3, 0], [2.18, 0.22, 0.34], returning ? 0x8ec7a7 : 0xd1ad70);
+  const portal = sphere(gate, [0, 1.18, -0.03], [0.78, 1.03, 0.11], returning ? 0x8ed5b4 : 0x88dce7, {
+    transparent: true, opacity: 0.67, emissive: returning ? 0x237d54 : 0x277e94, emissiveIntensity: 0.85, side: THREE.DoubleSide,
+  });
+  addGateSign(gate, destination.toUpperCase(), returning ? 'BACK · PRESS E' : 'AHEAD · PRESS E');
+  return portal;
+}
 function buildPortal() {
-  const portal = new THREE.Group(); portal.position.set(0, 0, -35.2); worldRoot.add(portal);
-  box(portal, [-0.76, 0.72, 0], [0.18, 1.45, 0.18], 0x7e705c);
-  box(portal, [0.76, 0.72, 0], [0.18, 1.45, 0.18], 0x7e705c);
-  box(portal, [0, 1.45, 0], [1.7, 0.18, 0.18], 0x7e705c);
-  portalMesh = sphere(portal, [0, 0.73, -0.03], [0.58, 0.66, 0.08], state.area === 4 ? 0xffd16f : 0x8dd4d1, { transparent: true, opacity: 0.48, emissive: 0x53a7aa, emissiveIntensity: 0.55 });
-  portalMesh.material.side = THREE.DoubleSide;
+  const nextLand = state.area < 4 ? AREAS[state.area + 1] : 'SUMMIT LOOKOUT';
+  portalMesh = makeGate(-35.2, nextLand, false);
+  returnPortalMesh = state.area > 0 ? makeGate(35.2, AREAS[state.area - 1], true) : null;
 }
 
 function buildQuestMarker() {
@@ -540,7 +562,7 @@ function rebuildWorld() {
   scene.background.setHex(skyColors[state.area]);
   scene.fog.color.setHex(skyColors[state.area]);
   scene.fog.near = 23; scene.fog.far = state.area === 1 ? 35 : 49;
-  questCreature = null; battleCreature = null; waterMesh = null; portalMesh = null;
+  questCreature = null; battleCreature = null; waterMesh = null; portalMesh = null; returnPortalMesh = null;
   if (state.interior) buildInterior(); else buildTerrain();
   updateInterface();
 }
@@ -603,21 +625,35 @@ function interact() {
   if (state.area === 4 && state.questStep === 3 && near(state.player, new THREE.Vector3(0, 0, -30), 3)) {
     startEncounter('Cindercrown', 'Crown', true, true); return;
   }
-  if (near(state.player, new THREE.Vector3(0, 0, -35.2), 3)) {
-    if (state.area === 0) {
-      state.area = 1; state.player.set(0, 0, 33); state.player2.set(1.4, 0, 34);
-      setMessage('Quest: The Little Thief. Find Nipkit in Whisperwood and earn its trust.');
-    } else if (state.area < 4 && state.questStep >= state.area) {
-      state.area++; state.player.set(0, 0, 33); state.player2.set(1.4, 0, 34);
-      if (state.area === 2) setMessage('Quest: Three Notes. Follow Tititoe’s song to Moonlit Creek.');
-      else if (state.area === 3) setMessage('Quest: The Scrap Beast. Help Ferribit in the Old Gear Ruins.');
-      else if (state.area === 4) setMessage('The summit gate opens. The beacon waits above!');
-    } else if (state.area < 4) {
-      setMessage('The trail is quiet. Find the Embermound marked with a golden spark before moving on.');
-    } else {
-      setMessage('The beacon shines again. Explore Astra with your partners!');
+  if (near(state.player, new THREE.Vector3(0, 0, -35.2), 3.3)) {
+    if (state.area === 4) {
+      setMessage('You have reached the Summit Lookout. The return gate is behind you.');
+      return;
     }
-    rebuildWorld(); return;
+    if (state.area > 0 && state.questStep < state.area) {
+      setMessage('The gate is sealed by the trail ward. Complete this land’s quest to open the next path.');
+      return;
+    }
+    const previousArea = state.area;
+    state.area++;
+    state.player.set(0, 0, 31.2); state.player2.set(1.4, 0, 32.2);
+    rebuildWorld();
+    const arrivals = [
+      'Quest: The Little Thief. Find Nipkit in Whisperwood and earn its trust.',
+      'Quest: Three Notes. Follow Tititoe’s song to Moonlit Creek.',
+      'Quest: The Scrap Beast. Help Ferribit in the Old Gear Ruins.',
+      'The summit gate opens. The beacon waits above!',
+    ];
+    setMessage(arrivals[previousArea] || ('Welcome to ' + AREAS[state.area] + '.'));
+    return;
+  }
+  if (state.area > 0 && near(state.player, new THREE.Vector3(0, 0, 35.2), 3.3)) {
+    const previousLand = AREAS[state.area - 1];
+    state.area--;
+    state.player.set(0, 0, -31.2); state.player2.set(1.4, 0, -30.2);
+    rebuildWorld();
+    setMessage('You returned to ' + previousLand + '. The forward gate is at the far end of the trail.');
+    return;
   }
   if (state.area === 0) setMessage('Explore the village. The red roof is the shop; the blue roof is your house.');
   else if (state.area < 4) setMessage('Look for the glowing Embermound and press E to begin its encounter.');
@@ -1220,7 +1256,8 @@ function frame(now) {
     if (object.userData.mote !== undefined) object.position.y += Math.sin(now * 0.001 + object.userData.mote) * 0.0007;
   });
   if (waterMesh) waterMesh.position.x = Math.sin(now * 0.001) * 0.06;
-  if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.58 * pulse, 0.66 * pulse, 0.08); }
+  if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
+  if (returnPortalMesh) { const pulse = 1 + Math.sin(now * 0.0025 + 1.2) * 0.08; returnPortalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   updateCamera(delta);
   updateMapPosition();
   if (onlineSession.connected && onlineSession.roomCode && onlineSession.socket?.readyState === WebSocket.OPEN && now - onlineSession.lastSent > 66) {
