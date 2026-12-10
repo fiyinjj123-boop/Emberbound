@@ -1234,11 +1234,13 @@ function animateAdventurer(actor, position, speed, phase, delta) {
   const walk = THREE.MathUtils.clamp((speed - 0.12) / 2.2, 0, 1);
   const run = THREE.MathUtils.clamp((speed - 3.1) / 1.2, 0, 1);
   const gait = phase * (1.05 + run * 0.22), stride = Math.sin(gait);
-  const liftLeft = Math.max(0, Math.sin(gait + Math.PI)), liftRight = Math.max(0, Math.sin(gait));
+  const stepLeft = Math.sin(gait), stepRight = Math.sin(gait + Math.PI);
+  const liftLeft = Math.pow(Math.max(0, stepLeft), 1.25), liftRight = Math.pow(Math.max(0, stepRight), 1.25);
   const idle = performance.now() * 0.0018;
   const jumpPose = THREE.MathUtils.clamp(jumpY * 0.8, 0, 1), landing = motion.landing;
   const footfall = Math.abs(Math.sin(gait * 2));
-  actor.root.position.set(position.x, jumpY + walk * footfall * 0.024 - landing * 0.055, position.z);
+  const support = 1 - Math.max(liftLeft, liftRight);
+  actor.root.position.set(position.x, jumpY + walk * (footfall * 0.035 - support * 0.012) - landing * 0.055, position.z);
   actor.root.scale.set(1 + landing * 0.035, 1 - crouch * 0.13 - landing * 0.08, 1 + landing * 0.035);
   actor.root.rotation.z = -stride * walk * (0.018 + run * 0.012);
   actor.torso.position.y = Math.sin(idle) * 0.008 + walk * footfall * 0.01;
@@ -1255,12 +1257,14 @@ function animateAdventurer(actor, position, speed, phase, delta) {
   actor.armRight.rotation.z = jumpPose * 0.24 + crouch * 0.06 + stride * walk * 0.025;
   actor.elbowLeft.rotation.x = -0.12 + Math.max(0, -stride) * walk * 0.42 + jumpPose * 0.28;
   actor.elbowRight.rotation.x = -0.12 + Math.max(0, stride) * walk * 0.42 + jumpPose * 0.28;
-  actor.legLeft.rotation.x = -armSwing * 0.82 + crouch * 0.16 - jumpPose * 0.2;
-  actor.legRight.rotation.x = armSwing * 0.82 + crouch * 0.16 - jumpPose * 0.2;
-  actor.kneeLeft.rotation.x = liftLeft * walk * (0.35 + run * 0.24) + crouch * 0.55 + jumpPose * 0.16;
-  actor.kneeRight.rotation.x = liftRight * walk * (0.35 + run * 0.24) + crouch * 0.55 + jumpPose * 0.16;
-  actor.footLeft.rotation.x = -liftLeft * walk * 0.18;
-  actor.footRight.rotation.x = -liftRight * walk * 0.18;
+  // Alternate full leg swings: lift the knee, reach the foot forward, then plant it.
+  const strideReach = 0.42 + run * 0.18;
+  actor.legLeft.rotation.x = stepLeft * walk * strideReach + crouch * 0.16 - jumpPose * 0.2;
+  actor.legRight.rotation.x = stepRight * walk * strideReach + crouch * 0.16 - jumpPose * 0.2;
+  actor.kneeLeft.rotation.x = liftLeft * walk * (0.82 + run * 0.18) + crouch * 0.55 + jumpPose * 0.2;
+  actor.kneeRight.rotation.x = liftRight * walk * (0.82 + run * 0.18) + crouch * 0.55 + jumpPose * 0.2;
+  actor.footLeft.rotation.x = liftLeft * walk * 0.26 - Math.max(0, -stepLeft) * walk * 0.08;
+  actor.footRight.rotation.x = liftRight * walk * 0.26 - Math.max(0, -stepRight) * walk * 0.08;
 }
 function angleDiff(target, current) { return Math.atan2(Math.sin(target - current), Math.cos(target - current)); }
 
