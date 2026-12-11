@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import './style.css';
 
 const $ = (selector) => document.querySelector(selector);
@@ -233,11 +234,11 @@ function makeAdventurer(tunicColor, hatColor) {
   }
   // Hand-shaped low-poly silhouette built from custom surface meshes and inked curves.
   const bodyVerts=[[-.3,.65,-.16],[.3,.65,-.16],[-.34,1.25,-.15],[.34,1.25,-.15],[-.24,.65,.15],[.24,.65,.15],[-.27,1.25,.15],[.27,1.25,.15],[0,1.56,-.1],[0,1.56,.1]];
-  const bodyGeo=new THREE.ConvexGeometry(bodyVerts.map(v=>new THREE.Vector3(...v)));
+  const bodyGeo=new ConvexGeometry(bodyVerts.map(v=>new THREE.Vector3(...v)));
   const body=mesh(bodyGeo,cloth,torso);body.position.y=0;
   const head=new THREE.Group();head.position.set(0,1.55,0);torso.add(head);
   const facePts=[[-.24,-.19,-.18],[.24,-.19,-.18],[.27,.12,-.13],[0,.31,-.1],[-.27,.12,-.13],[0,-.22,.11]];
-  mesh(new THREE.ConvexGeometry(facePts.map(p=>new THREE.Vector3(...p))),skinMat,head);
+  mesh(new ConvexGeometry(facePts.map(p=>new THREE.Vector3(...p))),skinMat,head);
   // Hair silhouette and swept fringe are custom curved strokes.
   stroke(head,[[-.25,.16,-.11],[-.22,.33,-.08],[-.08,.39,-.04],[.06,.32,-.1],[.2,.37,-.03],[.27,.18,-.09]],.075,ink);
   stroke(head,[[-.22,.19,-.16],[-.08,.12,-.2],[.04,.21,-.19],[.14,.12,-.18],[.24,.2,-.14]],.045,accent);
