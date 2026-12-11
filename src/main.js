@@ -106,7 +106,7 @@ let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, aud
 const biomeTextureNames = ['emberfield', 'whisperwood', 'moonlit-creek', 'gear-ruins', 'summit'];
 const biomeTextures = [];
 let activeTextureArea = -1;
-let trainerProfile = { name: 'WAYFARER', outfit: '#e26c45' };
+let trainerProfile = { name: 'WAYFARER', outfit: '#e26c45', skin: '#f1c49a', hair: 'swept', gear: 'scarf' };
 const onlineSession = { socket: null, connected: false, roomCode: '', playerId: 0, peerPresent: false, lastSent: 0, peerTarget: null, peerYaw: 0 };
 const vectorForward = new THREE.Vector3();
 const vectorRight = new THREE.Vector3();
@@ -223,11 +223,11 @@ function disposeGroup(group) {
   }
 }
 
-function makeAdventurer(tunicColor, hatColor) {
+function makeAdventurer(tunicColor, hatColor, customization = trainerProfile) {
   const root = new THREE.Group(), torso = new THREE.Group(); root.add(torso);
-  const skin=0xf1c49a, pants=0x344052;
+  const skin=new THREE.Color(customization.skin || '#f1c49a'), pants=0x344052;
   const material=(color,roughness=0.82)=>new THREE.MeshStandardMaterial({color,roughness});
-  const ink=material(0x202331), cloth=material(tunicColor), skinMat=material(skin), accent=material(hatColor);
+  const ink=material(customization.hair === 'long' ? 0x342b3c : 0x202331), cloth=material(customization.outfit || tunicColor), skinMat=material(skin), accent=material(hatColor);
   function mesh(geometry, mat, parent, pos=[0,0,0]) { const o=new THREE.Mesh(geometry,mat);o.position.set(...pos);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o; }
   function stroke(parent, points, radius, mat) {
     const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
@@ -241,7 +241,8 @@ function makeAdventurer(tunicColor, hatColor) {
   const facePts=[[-.24,-.19,-.18],[.24,-.19,-.18],[.27,.12,-.13],[0,.31,-.1],[-.27,.12,-.13],[0,-.22,.11]];
   mesh(new ConvexGeometry(facePts.map(p=>new THREE.Vector3(...p))),skinMat,head);
   // Hair silhouette and swept fringe are custom curved strokes.
-  stroke(head,[[-.25,.16,-.11],[-.22,.33,-.08],[-.08,.39,-.04],[.06,.32,-.1],[.2,.37,-.03],[.27,.18,-.09]],.075,ink);
+  const hairShapes = { swept:[[-.25,.16,-.11],[-.22,.33,-.08],[-.08,.39,-.04],[.06,.32,-.1],[.2,.37,-.03],[.27,.18,-.09]], spiky:[[-.25,.12,-.11],[-.27,.39,-.08],[-.1,.28,-.1],[-.04,.46,-.04],[.08,.29,-.1],[.22,.41,-.04],[.27,.13,-.09]], long:[[-.27,.22,-.08],[-.24,.38,-.04],[-.08,.4,-.04],[.12,.35,-.08],[.26,.22,-.06],[.28,-.16,.01]] };
+  stroke(head,hairShapes[customization.hair] || hairShapes.swept,.075,ink);
   stroke(head,[[-.22,.19,-.16],[-.08,.12,-.2],[.04,.21,-.19],[.14,.12,-.18],[.24,.2,-.14]],.045,accent);
   const eyes=[];
   for(const side of [-1,1]){
@@ -254,6 +255,8 @@ function makeAdventurer(tunicColor, hatColor) {
   stroke(head,[[-.045,-.12,-.205],[0,-.135,-.22],[.045,-.12,-.205]],.012,material(0x914f52));
   // Fitted vest seams and belt make the clothes read as tailored, not stacked primitives.
   stroke(torso,[[-.28,1.2,-.16],[-.18,1.05,-.2],[0,.88,-.22],[.18,1.05,-.2],[.28,1.2,-.16]],.018,accent);
+  if (customization.gear === 'cape') stroke(torso,[[-.24,1.3,.12],[-.28,1.0,.23],[-.2,.68,.19],[0,.62,.2],[.2,.68,.19],[.28,1.0,.23],[.24,1.3,.12]],.045,material(customization.outfit || tunicColor));
+  if (customization.gear === 'pack') { const pack=mesh(new THREE.BoxGeometry(.32,.42,.18),material(0x684c37),torso,[0,1.02,.22]); pack.name='field-pack'; }
   stroke(torso,[[-.23,.75,-.19],[0,.72,-.22],[.23,.75,-.19]],.026,ink);
   const armLeft=new THREE.Group(),armRight=new THREE.Group();armLeft.position.set(-.3,1.2,0);armRight.position.set(.3,1.2,0);torso.add(armLeft,armRight);
   function sleeve(arm,side){stroke(arm,[[0,0,0],[side*.035,-.2,-.015],[side*.02,-.35,-.03]],.105,cloth);const elbow=new THREE.Group();elbow.position.set(side*.02,-.34,-.03);arm.add(elbow);stroke(elbow,[[0,0,0],[0,-.17,-.035],[0,-.31,-.06]],.067,skinMat);const hand=new THREE.Group();hand.position.set(0,-.31,-.06);elbow.add(hand);stroke(hand,[[0,0,0],[side*.01,-.07,-.015],[side*.025,-.11,-.01]],.05,skinMat);return elbow;}
@@ -1351,20 +1354,30 @@ function doBattleAction(action, moveIndex = 0) {
   if (action === 'party') setPartyOpen(true);
 }
 
-function startGame() {
+function readTrainerCustomization() {
   trainerProfile.name = ($('#trainer-name')?.value.trim() || 'WAYFARER').slice(0,18);
   trainerProfile.outfit = document.querySelector('.outfit-swatch.selected')?.dataset.outfit || '#e26c45';
+  trainerProfile.skin = $('#skin-choice')?.value || '#f1c49a';
+  trainerProfile.hair = $('#hair-choice')?.value || 'swept';
+  trainerProfile.gear = $('#gear-choice')?.value || 'scarf';
+}
+function refreshTrainerPreview() {
+  readTrainerCustomization();
+  if (!playerOne || state.started) return;
+  const old=playerOne.root, pos=state.player.clone(); old.removeFromParent(); disposeGroup(old);
+  playerOne=makeAdventurer(0x45678f,0xc95032,trainerProfile); playerOne.root.position.copy(pos); actorRoot.add(playerOne.root);
+}
+function startGame() {
+  readTrainerCustomization();
   if (!state.started) {
     const [name,type] = ($('#starter-choice')?.value || 'Fizzit|Fire').split('|');
     state.party[0] = { name, type, level: 1, hp: 23, maxHp: 23, xp: 0, status: '' };
-    if (companion) { companion.root.removeFromParent(); companion = makeCreature(name,type,actorRoot,[state.player.x+1,0,state.player.z+1]); companion.root.userData.isCompanion = true; }
+    if (companion) { companion.root.removeFromParent(); companion=makeCreature(name,type,actorRoot,[state.player.x+1,0,state.player.z+1]); companion.root.userData.isCompanion=true; }
   }
-  let paintedCloth = false;
-  playerOne?.root.traverse(part => { if (!paintedCloth && part.isMesh && part.geometry?.type === 'ConvexGeometry') { part.material.color.set(trainerProfile.outfit); paintedCloth = true; } });
-  state.started = true;
-  gameEl.classList.add('game-started');
-  $('#welcome').classList.add('dismissed');
-  if (!restoreGame()) showMessage('Your journey begins in Astra. Explore the village and look for the trail gate.', 4000);
+  const wasStarted=state.started;
+  state.started=true; gameEl.classList.add('game-started'); $('#welcome').classList.add('dismissed');
+  if (!restoreGame()) showMessage('Your journey begins in Astra. Explore the village and look for the trail gate.',4000);
+  else if (!wasStarted) refreshTrainerPreview();
   updateInterface(); saveGame();
 }
 function saveGame() {
@@ -1440,8 +1453,10 @@ $('#sound-toggle').addEventListener('click', () => {
 });
 $('#help-button').addEventListener('click', () => { $('#help-popover').hidden = !$('#help-popover').hidden; });
 $('#close-help').addEventListener('click', () => { $('#help-popover').hidden = true; });
+for (const id of ['skin-choice','hair-choice','gear-choice']) $('#'+id).addEventListener('change', refreshTrainerPreview);
 document.querySelectorAll('.outfit-swatch').forEach(button => button.addEventListener('click', () => {
   document.querySelectorAll('.outfit-swatch').forEach(swatch => swatch.classList.toggle('selected', swatch === button));
+  refreshTrainerPreview();
 }));
 document.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => doBattleAction(button.dataset.action, Number(button.dataset.move || 0))));
 document.querySelector('[data-mobile="interact"]').addEventListener('pointerdown', (event) => { event.preventDefault(); interact(); });
