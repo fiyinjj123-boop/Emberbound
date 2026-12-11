@@ -222,63 +222,44 @@ function disposeGroup(group) {
 }
 
 function makeAdventurer(tunicColor, hatColor) {
-  const root = new THREE.Group();
-  const torso = new THREE.Group(); root.add(torso);
-  const skin = 0xf1c49a, pants = 0x344052, bootColor = 0x302b32;
-  // Rounded torso, collar, belt and neck give the traveler a human silhouette.
-  sphere(torso, [0, 1.0, 0], [0.34, 0.49, 0.235], tunicColor);
-  sphere(torso, [0, 0.64, 0], [0.235, 0.22, 0.22], pants);
-  box(torso, [0, 0.74, -0.018], [0.45, 0.09, 0.34], 0x76533d);
-  box(torso, [0, 0.74, -0.2], [0.13, 0.105, 0.035], 0xe9bb5c);
-  const head = new THREE.Group(); head.position.set(0, 1.52, 0); torso.add(head);
-  sphere(torso, [0, 1.36, 0], [0.12, 0.15, 0.12], skin);
-  sphere(head, [0, 0, 0], [0.29, 0.34, 0.275], skin);
-  // Unique travel cap and hair, with the face oriented toward the camera-facing front.
-  sphere(head, [0, 0.19, 0.005], [0.29, 0.17, 0.28], 0x263d59);
-  box(head, [0, 0.13, -0.23], [0.48, 0.07, 0.24], hatColor);
-  box(head, [0, 0.22, -0.282], [0.11, 0.1, 0.018], 0xf3cb68);
-  sphere(head, [-0.19, -0.04, 0.035], [0.1, 0.16, 0.13], 0x433238);
-  sphere(head, [0.19, -0.04, 0.035], [0.1, 0.16, 0.13], 0x433238);
-  const eyes = [];
-  for (const side of [-1, 1]) {
-    sphere(head, [side * 0.29, -0.025, 0], [0.045, 0.075, 0.06], skin);
-    const eye = new THREE.Group(); eye.position.set(side * 0.105, 0.005, -0.245); head.add(eye);
-    sphere(eye, [0, 0, 0], [0.052, 0.072, 0.03], 0xfff7e8, { roughness: 0.35 });
-    sphere(eye, [0, -0.004, -0.027], [0.026, 0.045, 0.016], 0x342d31, { roughness: 0.28 });
-    sphere(eye, [-side * 0.008, 0.022, -0.039], [0.011, 0.016, 0.007], 0xffffff, { castShadow: false });
-    eyes.push(eye);
+  const root = new THREE.Group(), torso = new THREE.Group(); root.add(torso);
+  const skin=0xf1c49a, pants=0x344052;
+  const material=(color,roughness=0.82)=>new THREE.MeshStandardMaterial({color,roughness});
+  const ink=material(0x202331), cloth=material(tunicColor), skinMat=material(skin), accent=material(hatColor);
+  function mesh(geometry, mat, parent, pos=[0,0,0]) { const o=new THREE.Mesh(geometry,mat);o.position.set(...pos);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o; }
+  function stroke(parent, points, radius, mat) {
+    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+    return mesh(new THREE.TubeGeometry(curve,Math.max(8,points.length*5),radius,8,false),mat,parent);
   }
-  sphere(head, [0, -0.055, -0.285], [0.035, 0.032, 0.045], skin);
-  box(head, [0, -0.14, -0.27], [0.085, 0.018, 0.012], 0x984f4e, { castShadow: false });
-  const armLeft = new THREE.Group(); armLeft.position.set(-0.31, 1.28, 0); torso.add(armLeft);
-  const armRight = new THREE.Group(); armRight.position.set(0.31, 1.28, 0); torso.add(armRight);
-  function buildArm(arm, side) {
-    sphere(arm, [side * 0.015, -0.15, 0], [0.16, 0.22, 0.19], tunicColor);
-    const elbow = new THREE.Group(); elbow.position.set(0, -0.27, 0); arm.add(elbow);
-    sphere(elbow, [0, -0.15, 0], [0.115, 0.22, 0.13], skin);
-    const hand = new THREE.Group(); hand.position.set(0, -0.3, -0.005); elbow.add(hand);
-    sphere(hand, [0, -0.015, -0.025], [0.105, 0.105, 0.09], skin);
-    for (let i = -1; i <= 1; i++) sphere(hand, [i * 0.045, -0.095, -0.04], [0.027, 0.06, 0.035], skin);
-    sphere(hand, [-side * 0.085, -0.025, -0.045], [0.035, 0.065, 0.035], skin).rotation.z = side * 0.5;
-    return elbow;
+  // Hand-shaped low-poly silhouette built from custom surface meshes and inked curves.
+  const bodyVerts=[[-.3,.65,-.16],[.3,.65,-.16],[-.34,1.25,-.15],[.34,1.25,-.15],[-.24,.65,.15],[.24,.65,.15],[-.27,1.25,.15],[.27,1.25,.15],[0,1.56,-.1],[0,1.56,.1]];
+  const bodyGeo=new THREE.ConvexGeometry(bodyVerts.map(v=>new THREE.Vector3(...v)));
+  const body=mesh(bodyGeo,cloth,torso);body.position.y=0;
+  const head=new THREE.Group();head.position.set(0,1.55,0);torso.add(head);
+  const facePts=[[-.24,-.19,-.18],[.24,-.19,-.18],[.27,.12,-.13],[0,.31,-.1],[-.27,.12,-.13],[0,-.22,.11]];
+  mesh(new THREE.ConvexGeometry(facePts.map(p=>new THREE.Vector3(...p))),skinMat,head);
+  // Hair silhouette and swept fringe are custom curved strokes.
+  stroke(head,[[-.25,.16,-.11],[-.22,.33,-.08],[-.08,.39,-.04],[.06,.32,-.1],[.2,.37,-.03],[.27,.18,-.09]],.075,ink);
+  stroke(head,[[-.22,.19,-.16],[-.08,.12,-.2],[.04,.21,-.19],[.14,.12,-.18],[.24,.2,-.14]],.045,accent);
+  const eyes=[];
+  for(const side of [-1,1]){
+    const eye=new THREE.Group();eye.position.set(side*.105,.015,-.19);head.add(eye);
+    mesh(new THREE.SphereGeometry(.055,12,10),material(0xfff8e8),eye);
+    mesh(new THREE.SphereGeometry(.027,10,8),material(0x252b3a),eye,[0,-.005,-.04]);
+    mesh(new THREE.SphereGeometry(.012,8,6),material(0xffffff),eye,[-side*.008,.02,-.06]);eyes.push(eye);
+    stroke(head,[[side*.06,.105,-.2],[side*.11,.125,-.195],[side*.16,.1,-.19]],.012,ink);
   }
-  const elbowLeft = buildArm(armLeft, -1), elbowRight = buildArm(armRight, 1);
-  const legLeft = new THREE.Group(); legLeft.position.set(-0.155, 0.62, 0); root.add(legLeft);
-  const legRight = new THREE.Group(); legRight.position.set(0.155, 0.62, 0); root.add(legRight);
-  function buildLeg(leg) {
-    sphere(leg, [0, -0.15, 0], [0.145, 0.26, 0.17], pants);
-    const knee = new THREE.Group(); knee.position.y = -0.28; leg.add(knee);
-    sphere(knee, [0, -0.09, 0], [0.13, 0.19, 0.14], pants);
-    const foot = new THREE.Group(); foot.position.set(0, -0.22, -0.055); knee.add(foot);
-    sphere(foot, [0, 0, -0.04], [0.15, 0.1, 0.23], bootColor);
-    box(foot, [0, -0.048, -0.04], [0.21, 0.025, 0.25], 0x51434a);
-    return { knee, foot };
-  }
-  const lowerLeft = buildLeg(legLeft), lowerRight = buildLeg(legRight);
-  sphere(root, [0, 0.008, 0], [0.42, 0.022, 0.32], 0x526344, { transparent: true, opacity: 0.48 });
-  return { root, torso, head, eyes, armLeft, armRight, elbowLeft, elbowRight, legLeft, legRight,
-    kneeLeft: lowerLeft.knee, kneeRight: lowerRight.knee, footLeft: lowerLeft.foot, footRight: lowerRight.foot,
-    animation: { crouch: 0, landing: 0, airborne: false, blinkOffset: Math.random() * 5 } };
+  stroke(head,[[-.045,-.12,-.205],[0,-.135,-.22],[.045,-.12,-.205]],.012,material(0x914f52));
+  // Fitted vest seams and belt make the clothes read as tailored, not stacked primitives.
+  stroke(torso,[[-.28,1.2,-.16],[-.18,1.05,-.2],[0,.88,-.22],[.18,1.05,-.2],[.28,1.2,-.16]],.018,accent);
+  stroke(torso,[[-.23,.75,-.19],[0,.72,-.22],[.23,.75,-.19]],.026,ink);
+  const armLeft=new THREE.Group(),armRight=new THREE.Group();armLeft.position.set(-.3,1.2,0);armRight.position.set(.3,1.2,0);torso.add(armLeft,armRight);
+  function sleeve(arm,side){stroke(arm,[[0,0,0],[side*.035,-.2,-.015],[side*.02,-.35,-.03]],.105,cloth);const elbow=new THREE.Group();elbow.position.set(side*.02,-.34,-.03);arm.add(elbow);stroke(elbow,[[0,0,0],[0,-.17,-.035],[0,-.31,-.06]],.067,skinMat);const hand=new THREE.Group();hand.position.set(0,-.31,-.06);elbow.add(hand);stroke(hand,[[0,0,0],[side*.01,-.07,-.015],[side*.025,-.11,-.01]],.05,skinMat);return elbow;}
+  const elbowLeft=sleeve(armLeft,-1),elbowRight=sleeve(armRight,1);
+  const legLeft=new THREE.Group(),legRight=new THREE.Group();legLeft.position.set(-.15,.68,0);legRight.position.set(.15,.68,0);root.add(legLeft,legRight);
+  function trouser(leg,side){stroke(leg,[[0,0,0],[side*.015,-.2,0],[0,-.38,0]],.095,material(pants));const knee=new THREE.Group();knee.position.y=-.37;leg.add(knee);stroke(knee,[[0,0,0],[0,-.16,-.005],[0,-.29,-.02]],.067,material(pants));const foot=new THREE.Group();foot.position.set(0,-.29,-.035);knee.add(foot);stroke(foot,[[0,0,0],[0,-.04,-.09],[0,-.045,-.16]],.075,material(0x302b32));return{knee,foot};}
+  const lowerLeft=trouser(legLeft,-1),lowerRight=trouser(legRight,1);
+  return{root,torso,head,eyes,armLeft,armRight,elbowLeft,elbowRight,legLeft,legRight,kneeLeft:lowerLeft.knee,kneeRight:lowerRight.knee,footLeft:lowerLeft.foot,footRight:lowerRight.foot,animation:{crouch:0,landing:0,airborne:false,blinkOffset:Math.random()*5}};
 }
 function makeFizzit() {
   const root = new THREE.Group();
