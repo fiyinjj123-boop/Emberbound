@@ -106,6 +106,7 @@ let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, aud
 const biomeTextureNames = ['emberfield', 'whisperwood', 'moonlit-creek', 'gear-ruins', 'summit'];
 const biomeTextures = [];
 let activeTextureArea = -1;
+let trainerProfile = { name: 'WAYFARER', outfit: '#e26c45' };
 const onlineSession = { socket: null, connected: false, roomCode: '', playerId: 0, peerPresent: false, lastSent: 0, peerTarget: null, peerYaw: 0 };
 const vectorForward = new THREE.Vector3();
 const vectorRight = new THREE.Vector3();
@@ -1350,16 +1351,23 @@ function doBattleAction(action, moveIndex = 0) {
 }
 
 function startGame() {
+  trainerProfile.name = ($('#trainer-name')?.value.trim() || 'WAYFARER').slice(0,18);
+  trainerProfile.outfit = document.querySelector('.outfit-swatch.selected')?.dataset.outfit || '#e26c45';
+  if (!state.started) {
+    const [name,type] = ($('#starter-choice')?.value || 'Fizzit|Fire').split('|');
+    state.party[0] = { name, type, level: 1, hp: 23, maxHp: 23, xp: 0, status: '' };
+    if (companion) { companion.root.removeFromParent(); companion = makeCreature(name,type,actorRoot,[state.player.x+1,0,state.player.z+1]); companion.root.userData.isCompanion = true; }
+  }
+  playerOne?.root.traverse(part => { if (part.isMesh && part.material?.color && part.material.color.getHex() === 0xe26c45) part.material.color.set(trainerProfile.outfit); });
   state.started = true;
   gameEl.classList.add('game-started');
   $('#welcome').classList.add('dismissed');
   if (!restoreGame()) showMessage('Your journey begins in Astra. Explore the village and look for the trail gate.', 4000);
-  updateInterface();
-  saveGame();
+  updateInterface(); saveGame();
 }
 function saveGame() {
   try {
-    localStorage.setItem('emberbound-save', JSON.stringify({ area: state.area, questStep: state.questStep, party: state.party, box: state.box, discovered: state.discovered, riddlesSolved: state.riddlesSolved, seenHints: state.seenHints, medalIds: state.medalIds, berries: state.berries, tonics: state.tonics, coins: state.coins }));
+    localStorage.setItem('emberbound-save', JSON.stringify({ area: state.area, questStep: state.questStep, party: state.party, box: state.box, discovered: state.discovered, riddlesSolved: state.riddlesSolved, seenHints: state.seenHints, medalIds: state.medalIds, berries: state.berries, tonics: state.tonics, coins: state.coins, trainerProfile }));
     $('#connection-pill').title = 'Journey autosaves in this browser';
   } catch { /* private browsing can disable local storage */ }
 }
@@ -1367,6 +1375,7 @@ function restoreGame() {
   try {
     const saved = JSON.parse(localStorage.getItem('emberbound-save') || 'null');
     if (!saved || !Array.isArray(saved.party) || !saved.party.length) return false;
+    trainerProfile = { ...trainerProfile, ...(saved.trainerProfile || {}) };
     state.area = THREE.MathUtils.clamp(Number(saved.area) || 0, 0, 4);
     state.questStep = THREE.MathUtils.clamp(Number(saved.questStep) || 0, 0, 4);
     state.party = saved.party.slice(0, 6); state.box = Array.isArray(saved.box) ? saved.box : [];
@@ -1429,6 +1438,9 @@ $('#sound-toggle').addEventListener('click', () => {
 });
 $('#help-button').addEventListener('click', () => { $('#help-popover').hidden = !$('#help-popover').hidden; });
 $('#close-help').addEventListener('click', () => { $('#help-popover').hidden = true; });
+document.querySelectorAll('.outfit-swatch').forEach(button => button.addEventListener('click', () => {
+  document.querySelectorAll('.outfit-swatch').forEach(swatch => swatch.classList.toggle('selected', swatch === button));
+}));
 document.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => doBattleAction(button.dataset.action, Number(button.dataset.move || 0))));
 document.querySelector('[data-mobile="interact"]').addEventListener('pointerdown', (event) => { event.preventDefault(); interact(); });
 document.querySelector('[data-mobile="berry"]').addEventListener('pointerdown', (event) => { event.preventDefault(); if (state.interior === 1) buy('berry'); else if (state.interior === 2) restAtHome(); else useBerry(); });
