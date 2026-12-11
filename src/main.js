@@ -787,11 +787,12 @@ function capture() {
 }
 function victory() {
   const boss = state.battle.boss;
-  state.coins += boss ? 40 : 4;
+  const coinReward = boss ? 40 : 6 + Math.floor(state.battle.level / 2) + (Math.random() < 0.2 ? 4 : 0);
+  state.coins += coinReward;
   const trainingMessages = awardXp(state.party[0], 8 + Math.floor(state.battle.level / 2));
   state.battle = null;
   if (boss) { state.questStep = 4; state.message = 'Victory! Astra’s beacon shines again. You saved the summit!'; chirp(1020, 0.4); }
-  else state.message = `Victory! ${trainingMessages.join('. ') || `${state.party[0].name} gains experience.`} You find 4 coins.`;
+  else state.message = `Victory! ${trainingMessages.join('. ') || `${state.party[0].name} gains experience.`} You find ${coinReward} coins${coinReward >= 10 ? ' with a bonus find' : ''}.`;
   updateInterface(); rebuildWorld(); showMessage(state.message, 4200); saveGame();
 }
 function retreat() {
@@ -1358,7 +1359,8 @@ function startGame() {
     state.party[0] = { name, type, level: 1, hp: 23, maxHp: 23, xp: 0, status: '' };
     if (companion) { companion.root.removeFromParent(); companion = makeCreature(name,type,actorRoot,[state.player.x+1,0,state.player.z+1]); companion.root.userData.isCompanion = true; }
   }
-  playerOne?.root.traverse(part => { if (part.isMesh && part.material?.color && part.material.color.getHex() === 0xe26c45) part.material.color.set(trainerProfile.outfit); });
+  let paintedCloth = false;
+  playerOne?.root.traverse(part => { if (!paintedCloth && part.isMesh && part.geometry?.type === 'ConvexGeometry') { part.material.color.set(trainerProfile.outfit); paintedCloth = true; } });
   state.started = true;
   gameEl.classList.add('game-started');
   $('#welcome').classList.add('dismissed');
