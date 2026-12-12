@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import './style.css';
 
@@ -107,7 +110,7 @@ const biomeTextureNames = ['emberfield', 'whisperwood', 'moonlit-creek', 'gear-r
 const biomeTextures = [];
 let activeTextureArea = -1;
 let trainerProfile = { name: 'WAYFARER', outfit: '#e26c45', skin: '#f1c49a', hair: 'swept', gear: 'scarf' };
-const onlineSession = { socket: null, connected: false, roomCode: '', playerId: 0, peerPresent: false, lastSent: 0, peerTarget: null, peerYaw: 0 };
+const onlineSession = { channel: null, connected: false, roomCode: '', playerId: '', peerPresent: false, lastSent: 0, peerTarget: null, peerYaw: 0, joinTimeout: null };
 const vectorForward = new THREE.Vector3();
 const vectorRight = new THREE.Vector3();
 const desiredCamera = new THREE.Vector3();
@@ -1039,7 +1042,7 @@ function setOnlineStatus(message) { $('#online-status').textContent = message; }
 function showRoomCode() {
   $('#active-room').hidden = !onlineSession.roomCode;
   $('#active-room-code').textContent = onlineSession.roomCode || '------';
-  $('#leave-room').disabled = !onlineSession.socket;
+  $('#leave-room').disabled = !onlineSession.channel;
 }
 function applyPeerPosition(message) {
   if (!message) return;
@@ -1059,74 +1062,86 @@ function applyPeerPosition(message) {
   updateInterface();
 }
 function handleOnlineMessage(message) {
-  if (message.type === 'room-error') {
-    setOnlineStatus(message.message || 'Could not join that room.');
-    $('#host-room').disabled = false; $('#join-room').disabled = false;
-    onlineSession.socket?.close(); return;
-  }
-  if (message.type === 'room-created') {
-    onlineSession.connected = true; onlineSession.roomCode = message.room; onlineSession.playerId = message.playerId;
-    setOnlineStatus('Room is ready. Share the code with your friend.'); showRoomCode(); updateInterface(); return;
-  }
-  if (message.type === 'room-joined') {
-    onlineSession.connected = true; onlineSession.roomCode = message.room; onlineSession.playerId = message.playerId;
-    onlineSession.peerPresent = true; playerTwo.root.visible = true;
-    if (message.area !== state.area) { state.area = message.area; state.questStep = message.questStep || 0; rebuildWorld(); }
-    if (message.peer) state.player.set(message.peer.x + 1.8, 0, message.peer.z + 1.8);
-    applyPeerPosition(message.peer); setOnlineStatus('Joined! You are together in Astra.'); showRoomCode(); updateInterface(); return;
-  }
-  if (message.type === 'peer-joined') {
-    setOnlineStatus('Your friend joined Astra. Explore together!');
-    onlineSession.peerPresent = true; playerTwo.root.visible = true;
-    if (message.peer) applyPeerPosition(message.peer); else updateInterface();
-    return;
-  }
   if (message.type === 'peer-move') { applyPeerPosition(message); return; }
   if (message.type === 'peer-left') {
     onlineSession.peerPresent = false; onlineSession.peerTarget = null; playerTwo.root.visible = false;
     setOnlineStatus('Your friend left. Share the room code to invite someone else.'); updateInterface();
   }
 }
+function makeRoomCode() {
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  return Array.from({ length: 6 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+}
+function getPlayerSnapshot() {
+  return { x: state.player.x, z: state.player.z, yaw: playerOne.root.rotation.y, area: state.area,
+    questStep: state.questStep, jump: state.jumpY[0], crouch: keyDown.has('shift') || touchState.crouch };
+}
+function resetOnlineSession() {
+  clearTimeout(onlineSession.joinTimeout);
+  onlineSession.channel = null; onlineSession.connected = false; onlineSession.roomCode = '';
+  onlineSession.peerPresent = false; onlineSession.peerTarget = null; onlineSession.playerId = '';
+  playerTwo.root.visible = false;
+  $('#host-room').disabled = false; $('#join-room').disabled = false;
+  showRoomCode(); updateInterface();
+}
 function connectOnline(mode, code = '') {
-  if (onlineSession.socket) return;
-  if (location.hostname.endsWith('.github.io')) {
-    setOnlineStatus('This GitHub Pages launch is solo. Online rooms need a separate live game server.');
-    return;
-  }
+  if (onlineSession.channel) return;
   if (!state.started) startGame();
-  setOnlineStatus('Connecting to the online room server…');
-  $('#host-room').disabled = true; $('#join-room').disabled = true;
-  const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const socket = new WebSocket(`${scheme}//${location.host}/multiplayer`);
-  onlineSession.socket = socket;
-  socket.addEventListener('open', () => {
-    onlineSession.connected = true;
-    socket.send(JSON.stringify(mode === 'host' ? {
-      type: 'create-room', x: state.player.x, z: state.player.z, yaw: playerOne.root.rotation.y,
-      area: state.area, questStep: state.questStep,
-    } : { type: 'join-room', room: code }));
+  const room = mode === 'host' ? makeRoomCode() : code;
+  onlineSession.roomCode = room;
+  onlineSession.playerId = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('player-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+  setOnlineStatus('Connecting to Astra Network…');
+  $('#host-room').disabled = true; $('#join-room').disabled = true; showRoomCode();
+  const channel = supabase.channel('emberbound-room-' + room, {
+    config: { broadcast: { self: false }, presence: { key: onlineSession.playerId } },
   });
-  socket.addEventListener('message', event => {
-    try { handleOnlineMessage(JSON.parse(event.data)); }
-    catch { setOnlineStatus('Could not read the room response.'); }
+  onlineSession.channel = channel;
+  channel.on('broadcast', { event: 'move' }, ({ payload }) => {
+    if (payload) handleOnlineMessage({ type: 'peer-move', ...payload });
   });
-  socket.addEventListener('error', () => setOnlineStatus('Online server is unavailable. Start the online server or publish the game server first.'));
-  socket.addEventListener('close', () => {
-    onlineSession.socket = null; onlineSession.connected = false; onlineSession.roomCode = '';
-    onlineSession.peerPresent = false; onlineSession.peerTarget = null; onlineSession.playerId = 0;
-    playerTwo.root.visible = false; showRoomCode();
-    $('#host-room').disabled = false; $('#join-room').disabled = false;
-    updateInterface();
+  channel.on('presence', { event: 'sync' }, () => {
+    const peers = Object.entries(channel.presenceState())
+      .filter(([key]) => key !== onlineSession.playerId).flatMap(([, entries]) => entries);
+    if (peers.length) {
+      const wasPresent = onlineSession.peerPresent;
+      onlineSession.peerPresent = true; clearTimeout(onlineSession.joinTimeout);
+      applyPeerPosition(peers[0]);
+      if (!wasPresent) setOnlineStatus('Your friend is here! Explore Astra together.');
+    } else if (onlineSession.peerPresent) handleOnlineMessage({ type: 'peer-left' });
   });
-  showRoomCode();
+  channel.subscribe(async status => {
+    if (status === 'SUBSCRIBED') {
+      onlineSession.connected = true;
+      try { await channel.track({ ...getPlayerSnapshot(), playerName: trainerProfile.name }); }
+      catch (error) { console.error('Could not publish player presence:', error); }
+      if (mode === 'host') setOnlineStatus('Room is ready. Share the code with your friend.');
+      else {
+        setOnlineStatus('Connected. Waiting for the room host…');
+        onlineSession.joinTimeout = setTimeout(() => {
+          if (!onlineSession.peerPresent && onlineSession.channel === channel) {
+            setOnlineStatus('Room not found. Check the code and try again.'); leaveOnlineRoom();
+          }
+        }, 3500);
+      }
+      showRoomCode(); updateInterface();
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      setOnlineStatus('Could not connect to Astra Network. Check your connection and Supabase project settings.');
+      if (onlineSession.channel === channel) resetOnlineSession();
+    }
+  });
 }
 function leaveOnlineRoom() {
-  const socket = onlineSession.socket;
-  if (!socket) return;
-  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'leave' }));
-  socket.close();
+  const channel = onlineSession.channel;
+  if (!channel) return;
+  clearTimeout(onlineSession.joinTimeout);
+  onlineSession.channel = null; onlineSession.connected = false; onlineSession.roomCode = '';
+  onlineSession.peerPresent = false; onlineSession.peerTarget = null; onlineSession.playerId = '';
+  playerTwo.root.visible = false;
+  supabase.removeChannel(channel).catch(error => console.warn('Room cleanup failed:', error));
+  setOnlineStatus('You left the room.');
+  $('#host-room').disabled = false; $('#join-room').disabled = false;
+  showRoomCode(); updateInterface();
 }
-
 function setMessage(message) { state.message = message; showMessage(message); updateInterface(); }
 function showMessage(message, ms = 2600) {
   $('#message-text').textContent = message;
@@ -1300,12 +1315,9 @@ function frame(now) {
   if (returnPortalMesh) { const pulse = 1 + Math.sin(now * 0.0025 + 1.2) * 0.08; returnPortalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   updateCamera(delta);
   updateMapPosition();
-  if (onlineSession.connected && onlineSession.roomCode && onlineSession.socket?.readyState === WebSocket.OPEN && now - onlineSession.lastSent > 66) {
+  if (onlineSession.connected && onlineSession.channel && now - onlineSession.lastSent > 66) {
     onlineSession.lastSent = now;
-    onlineSession.socket.send(JSON.stringify({
-      type: 'move', x: state.player.x, z: state.player.z, yaw: playerOne.root.rotation.y,
-      area: state.area, questStep: state.questStep, jump: state.jumpY[0], crouch: keyDown.has('shift') || touchState.crouch,
-    }));
+    onlineSession.channel.send({ type: 'broadcast', event: 'move', payload: getPlayerSnapshot() });
   }
   renderer.render(scene, camera);
   processPressedKeys();
