@@ -4,6 +4,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import './style.css';
+import { setupAvatarCatalog } from './avatar-catalog.js';
 
 const $ = (selector) => document.querySelector(selector);
 const gameEl = $('#game');
@@ -1367,16 +1368,10 @@ function doBattleAction(action, moveIndex = 0) {
   if (action === 'party') setPartyOpen(true);
 }
 
-function readTrainerCustomization() {
-  trainerProfile.name = ($('#trainer-name')?.value.trim() || 'WAYFARER').slice(0,18);
-  trainerProfile.outfit = document.querySelector('.outfit-swatch.selected')?.dataset.outfit || '#e26c45';
-  trainerProfile.skin = $('#skin-choice')?.value || '#f1c49a';
-  trainerProfile.hair = $('#hair-choice')?.value || 'swept';
-  trainerProfile.gear = $('#gear-choice')?.value || 'scarf';
-}
+function readTrainerCustomization() { return trainerProfile; }
 function refreshTrainerPreview() {
   readTrainerCustomization();
-  if (!playerOne || state.started) return;
+  if (!playerOne) return;
   const old=playerOne.root, pos=state.player.clone(); old.removeFromParent(); disposeGroup(old);
   playerOne=makeAdventurer(0x45678f,0xc95032,trainerProfile); playerOne.root.position.copy(pos); actorRoot.add(playerOne.root);
 }
@@ -1433,6 +1428,8 @@ function restoreGame() {
     rebuildWorld(); showMessage('Welcome back. Your Astra journey is saved in this browser.', 3200); return true;
   } catch { return false; }
 }
+
+setupAvatarCatalog({ getProfile: () => trainerProfile, onApply: (nextProfile) => { trainerProfile = { ...trainerProfile, ...nextProfile }; refreshTrainerPreview(); saveGame(); } });
 
 function chirp(frequency, duration) {
   if (!soundEnabled) return;
