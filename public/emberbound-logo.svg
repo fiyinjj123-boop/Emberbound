@@ -8,14 +8,18 @@
 <g transform="translate(88 90)" fill="none" stroke="url(#ring)" stroke-width="7" stroke-linecap="round">
  <path d="M-52 20a58 58 0 1 1 96-47" opacity=".92"/><path d="M53-17a58 58 0 0 1-22 78" opacity=".52"/>
 </g>
-<!-- Embermound mark based on the requested hand-drawn trail sketch. -->
-<text x="34" y="25" fill="#ee2b32" font-family="Arial, sans-serif" font-size="13" font-weight="700" letter-spacing=".8">EMBERMOUND</text>
-<path d="M40 83 C61 63 88 61 106 74 C124 87 127 102 146 93 C159 87 167 97 179 100" fill="none" stroke="#ed3035" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M31 105 C49 119 58 137 80 145 C105 155 127 148 143 137 C156 128 162 114 174 110" fill="none" stroke="#ed3035" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M68 115 C68 99 82 81 93 67 C98 60 105 61 109 69 C120 84 132 98 131 113 C130 124 119 130 103 137 C90 142 78 135 71 129 C68 126 67 121 68 115Z" fill="#242528" stroke="#f3f1ec" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M102 53 C100 44 104 38 110 32 C115 40 122 44 122 52" fill="none" stroke="#ed3035" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M103 28 C102 22 105 18 112 17" fill="none" stroke="#ed3035" stroke-width="6" stroke-linecap="round"/>
-<text x="198" y="91" fill="#fff4df" font-family="Arial, sans-serif" font-weight="800" font-size="54" letter-spacing="3">EMBER</text>
-<text x="199" y="143" fill="#f2bd73" font-family="Arial, sans-serif" font-weight="700" font-size="39" letter-spacing="10">BOUND</text>
-<path d="M199 158h422" stroke="#eaa85d" stroke-opacity=".42" stroke-width="2"/>
+<!-- Embermound: a friendly little fire companion at the heart of the trail mark. -->
+<path d="M57 69c-8-13-6-24 3-37 8 10 13 13 18 16 2-13 10-23 20-33 3 17 10 25 19 34 12 12 17 24 14 38-4 22-21 36-43 35-22-1-38-19-35-41 1-5 2-9 4-12Z" fill="#8d392d" opacity=".55"/>
+<path d="M58 83c-5-13 1-25 12-32 8 8 14 9 20 10 2-11 9-19 17-26 4 14 10 20 18 28 8 8 12 17 10 28-3 17-17 29-37 28-18 0-34-14-35-31 0-2 0-3 1-5Z" fill="url(#flame)" stroke="#6d382e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M69 90c1-12 8-18 17-21-2 9 0 14 5 18 4-8 10-12 17-15 8 6 13 13 12 22-1 11-11 19-25 19-15 0-27-10-26-23Z" fill="#ef8a45" stroke="#6d382e" stroke-width="2.5" stroke-linejoin="round"/>
+<ellipse cx="80" cy="91" rx="5.4" ry="7.2" fill="#fff4d7"/><ellipse cx="105" cy="91" rx="5.4" ry="7.2" fill="#fff4d7"/>
+<ellipse cx="81" cy="93" rx="2.6" ry="4.1" fill="#382b37"/><ellipse cx="104" cy="93" rx="2.6" ry="4.1" fill="#382b37"/>
+<circle cx="82" cy="91" r="1.2" fill="#fff"/><circle cx="105" cy="91" r="1.2" fill="#fff"/>
+<path d="M88 102q5 5 10 0" fill="none" stroke="#713d37" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="93" cy="109" rx="9" ry="6" fill="#ffe787" opacity=".95" filter="url(#glow)"/>
+<path d="M68 111l-5 8m47-6 5 7" stroke="#6d382e" stroke-width="4" stroke-linecap="round"/>
+<circle cx="50" cy="65" r="3" fill="#ffd779"/><circle cx="132" cy="66" r="2.5" fill="#ffd779"/>
+<text x="180" y="91" fill="#fff4df" font-family="Arial, sans-serif" font-weight="800" font-size="54" letter-spacing="3">EMBER</text>
+<text x="181" y="143" fill="#f2bd73" font-family="Arial, sans-serif" font-weight="700" font-size="39" letter-spacing="10">BOUND</text>
+<path d="M181 158h440" stroke="#eaa85d" stroke-opacity=".42" stroke-width="2"/>
 </svg>
