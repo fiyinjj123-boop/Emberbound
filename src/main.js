@@ -1431,7 +1431,8 @@ function chirp(frequency, duration) {
   } catch { /* audio is optional */ }
 }
 
-$('#start-button').addEventListener('click', startGame);
+$('#singleplayer-button').addEventListener('click', () => startGame());
+$('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
 $('#map-close').addEventListener('click', () => setMapOpen(false));
 $('#world-map').addEventListener('click', (event) => { if (event.target === $('#world-map')) setMapOpen(false); });
