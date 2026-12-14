@@ -269,6 +269,11 @@ function makeAdventurer(tunicColor, hatColor, customization = trainerProfile) {
   const legLeft=new THREE.Group(),legRight=new THREE.Group();legLeft.position.set(-.15,.68,0);legRight.position.set(.15,.68,0);root.add(legLeft,legRight);
   function trouser(leg,side){stroke(leg,[[0,0,0],[side*.015,-.2,0],[0,-.38,0]],.095,material(pants));const knee=new THREE.Group();knee.position.y=-.37;leg.add(knee);stroke(knee,[[0,0,0],[0,-.16,-.005],[0,-.29,-.02]],.067,material(pants));const foot=new THREE.Group();foot.position.set(0,-.29,-.035);knee.add(foot);stroke(foot,[[0,0,0],[0,-.04,-.09],[0,-.045,-.16]],.075,material(0x302b32));return{knee,foot};}
   const lowerLeft=trouser(legLeft,-1),lowerRight=trouser(legRight,1);
+  if (typeof customization.customArt === 'string' && customization.customArt.startsWith('data:image/png;base64,') && customization.customArt.length < 180000) {
+    const artMaterial = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    new THREE.TextureLoader().load(customization.customArt, texture => { texture.colorSpace = THREE.SRGBColorSpace; artMaterial.map = texture; artMaterial.needsUpdate = true; });
+    const artPatch = new THREE.Mesh(new THREE.PlaneGeometry(.34,.42), artMaterial); artPatch.position.set(0,1.02,-.205); torso.add(artPatch); artPatch.name='custom-art-patch';
+  }
   return{root,torso,head,eyes,armLeft,armRight,elbowLeft,elbowRight,legLeft,legRight,kneeLeft:lowerLeft.knee,kneeRight:lowerRight.knee,footLeft:lowerLeft.foot,footRight:lowerRight.foot,animation:{crouch:0,landing:0,airborne:false,blinkOffset:Math.random()*5}};
 }
 function makeFizzit() {
@@ -1048,6 +1053,14 @@ function showRoomCode() {
 }
 function applyPeerPosition(message) {
   if (!message) return;
+  if (message.appearance && typeof message.appearance === 'object') {
+    const next = message.appearance;
+    const safe = { name: String(next.name || 'WAYFARER').slice(0,18), outfit: /^#[0-9a-f]{6}$/i.test(next.outfit) ? next.outfit : '#e26c45', skin: /^#[0-9a-f]{6}$/i.test(next.skin) ? next.skin : '#f1c49a', hair: ['swept','spiky','long'].includes(next.hair) ? next.hair : 'swept', gear: ['scarf','cape','pack'].includes(next.gear) ? next.gear : 'scarf', customArt: typeof next.customArt === 'string' && next.customArt.startsWith('data:image/png;base64,') && next.customArt.length < 180000 ? next.customArt : '' };
+    if (JSON.stringify(playerTwo.userData.appearance || {}) !== JSON.stringify(safe)) {
+      const old = playerTwo.root; const pos = old.position.clone(); old.removeFromParent(); disposeGroup(old);
+      playerTwo = makeAdventurer(0x438271, 0x39a99b, safe); playerTwo.root.position.copy(pos); playerTwo.userData.appearance = safe; actorRoot.add(playerTwo.root);
+    }
+  }
   if (message.area !== state.area) {
     state.area = THREE.MathUtils.clamp(message.area, 0, 4);
     state.questStep = THREE.MathUtils.clamp(message.questStep ?? state.questStep, 0, 4);
@@ -1076,7 +1089,8 @@ function makeRoomCode() {
 }
 function getPlayerSnapshot() {
   return { x: state.player.x, z: state.player.z, yaw: playerOne.root.rotation.y, area: state.area,
-    questStep: state.questStep, jump: state.jumpY[0], crouch: keyDown.has('shift') || touchState.crouch };
+    questStep: state.questStep, jump: state.jumpY[0], crouch: keyDown.has('shift') || touchState.crouch,
+    appearance: { name: trainerProfile.name, outfit: trainerProfile.outfit, skin: trainerProfile.skin, hair: trainerProfile.hair, gear: trainerProfile.gear, customArt: trainerProfile.customArt || '' } };
 }
 function resetOnlineSession() {
   clearTimeout(onlineSession.joinTimeout);
@@ -1429,7 +1443,7 @@ function restoreGame() {
   } catch { return false; }
 }
 
-setupAvatarCatalog({ getProfile: () => trainerProfile, onApply: (nextProfile) => { trainerProfile = { ...trainerProfile, ...nextProfile }; refreshTrainerPreview(); saveGame(); } });
+setupAvatarCatalog({ getProfile: () => trainerProfile, getCoins: () => state.coins, onPurchase: (cost) => { if (state.coins < cost) return false; state.coins -= cost; updateInterface(); saveGame(); return true; }, createPreviewModel: (profile) => makeAdventurer(0x45678f,0xc95032,profile), onApply: (nextProfile) => { trainerProfile = { ...trainerProfile, ...nextProfile }; refreshTrainerPreview(); saveGame(); updateInterface(); } });
 
 function chirp(frequency, duration) {
   if (!soundEnabled) return;
