@@ -109,7 +109,7 @@ let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, aud
 const biomeTextureNames = ['emberfield', 'whisperwood', 'moonlit-creek', 'gear-ruins', 'summit'];
 const biomeTextures = [];
 let activeTextureArea = -1;
-let trainerProfile = { name: 'WAYFARER', outfit: '#e26c45', skin: '#f1c49a', hair: 'swept', gear: 'scarf', fabric: 'ankara' };
+let trainerProfile = { name: 'WAYFARER', outfit: '#e26c45', skin: '#f1c49a', hair: 'swept', gear: 'scarf',  };
 const onlineSession = { channel: null, connected: false, roomCode: '', playerId: '', peerPresent: false, lastSent: 0, peerTarget: null, peerYaw: 0, joinTimeout: null };
 const vectorForward = new THREE.Vector3();
 const vectorRight = new THREE.Vector3();
@@ -226,20 +226,12 @@ function disposeGroup(group) {
   }
 }
 
-function makeFabricTexture(style) {
-  const canvas=document.createElement('canvas'); canvas.width=canvas.height=128;
-  const ctx=canvas.getContext('2d'); ctx.fillStyle=style==='adire'?'#173b73':style==='denim'?'#31547a':'#c24832'; ctx.fillRect(0,0,128,128);
-  if(style==='adire'){ctx.strokeStyle='#b9d6e8';ctx.lineWidth=4;for(let i=-128;i<256;i+=18){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+128,128);ctx.stroke();}}
-  else if(style==='denim'){ctx.strokeStyle='#a77b4e';ctx.lineWidth=8;ctx.strokeRect(12,12,52,52);ctx.fillStyle='#dbad43';ctx.fillRect(74,12,42,42);ctx.fillStyle='#cf6044';ctx.fillRect(74,70,42,42);}
-  else {ctx.fillStyle='#f2c24e';for(let y=12;y<128;y+=32)for(let x=12;x<128;x+=32){ctx.beginPath();ctx.moveTo(x,y-9);ctx.lineTo(x+9,y);ctx.lineTo(x,y+9);ctx.lineTo(x-9,y);ctx.fill();ctx.fillRect(x+12,y+10,4,4);}}
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(2,2);return texture;
-}
 function makeAdventurer(tunicColor, hatColor, customization = trainerProfile) {
   const root = new THREE.Group(), torso = new THREE.Group(); root.add(torso);
   const skin=new THREE.Color(customization.skin || '#f1c49a'), pants=0x344052;
   const material=(color,roughness=0.82)=>new THREE.MeshStandardMaterial({color,roughness});
   const ink=material(customization.hair === 'long' ? 0x342b3c : 0x202331), cloth=material(0xffffff), skinMat=material(skin), accent=material(hatColor);
-  cloth.map=makeFabricTexture(customization.fabric || 'ankara');
+  cloth.color.set(customization.outfit || tunicColor);
   function mesh(geometry, mat, parent, pos=[0,0,0]) { const o=new THREE.Mesh(geometry,mat);o.position.set(...pos);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o; }
   function stroke(parent, points, radius, mat) {
     const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
@@ -267,8 +259,6 @@ function makeAdventurer(tunicColor, hatColor, customization = trainerProfile) {
   stroke(head,[[-.045,-.12,-.205],[0,-.135,-.22],[.045,-.12,-.205]],.012,material(0x914f52));
   // Fitted vest seams and belt make the clothes read as tailored, not stacked primitives.
   stroke(torso,[[-.28,1.2,-.16],[-.18,1.05,-.2],[0,.88,-.22],[.18,1.05,-.2],[.28,1.2,-.16]],.018,accent);
-  if (customization.gear === 'gele') { const wrap=mesh(new THREE.TorusGeometry(.25,.075,8,24),material(customization.outfit || 0xd14b3e),head,[0,.25,0]); wrap.rotation.x=Math.PI/2; stroke(head,[[-.18,.3,.05],[-.08,.43,.04],[.04,.38,.04],[.16,.3,.05]],.055,material(customization.outfit || 0xd14b3e)); }
-  if (customization.gear === 'bucket') { const brim=mesh(new THREE.CylinderGeometry(.34,.3,.08,20),material(customization.outfit || 0xd14b3e),head,[0,.28,0]); const crown=mesh(new THREE.CylinderGeometry(.23,.26,.2,16),material(customization.outfit || 0xd14b3e),head,[0,.4,0]); }
   if (customization.gear === 'cape') stroke(torso,[[-.24,1.3,.12],[-.28,1.0,.23],[-.2,.68,.19],[0,.62,.2],[.2,.68,.19],[.28,1.0,.23],[.24,1.3,.12]],.045,material(customization.outfit || tunicColor));
   if (customization.gear === 'pack') { const pack=mesh(new THREE.BoxGeometry(.32,.42,.18),material(0x684c37),torso,[0,1.02,.22]); pack.name='field-pack'; }
   stroke(torso,[[-.23,.75,-.19],[0,.72,-.22],[.23,.75,-.19]],.026,ink);
@@ -1383,7 +1373,6 @@ function readTrainerCustomization() {
   trainerProfile.skin = $('#skin-choice')?.value || '#f1c49a';
   trainerProfile.hair = $('#hair-choice')?.value || 'swept';
   trainerProfile.gear = $('#gear-choice')?.value || 'scarf';
-  trainerProfile.fabric = $('#fabric-choice')?.value || 'ankara';
 }
 function refreshTrainerPreview() {
   readTrainerCustomization();
