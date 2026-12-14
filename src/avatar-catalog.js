@@ -10,7 +10,8 @@ const catalog = {
     {name:"Sunset Gold",value:"#d99b39",kind:"outfit",rarity:"Rare",price:95},
     {name:"Shadow Runner",value:"#454052",kind:"outfit",rarity:"Epic",price:175},
     {name:"Frostbound",value:"#9bb9c9",kind:"outfit",rarity:"Rare",price:100},
-    {name:"Crimson Guard",value:"#a83f45",kind:"outfit",rarity:"Epic",price:165}
+    {name:"Crimson Guard",value:"#a83f45",kind:"outfit",rarity:"Epic",price:165},
+    {name:"Celestial Flame",value:"#d94be8",kind:"outfit",rarity:"Mythic",price:450}
   ],
   Hair: [
     {name:"Swept",value:"swept",kind:"hair",rarity:"Starter",price:0},
