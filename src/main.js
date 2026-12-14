@@ -1380,6 +1380,21 @@ function refreshTrainerPreview() {
   const old=playerOne.root, pos=state.player.clone(); old.removeFromParent(); disposeGroup(old);
   playerOne=makeAdventurer(0x45678f,0xc95032,trainerProfile); playerOne.root.position.copy(pos); actorRoot.add(playerOne.root);
 }
+const loadingScreen = $('#loading-screen');
+if (loadingScreen) {
+  const startedAt = performance.now();
+  const progressBar = $('#loading-progress'), progressLabel = $('#loading-percent');
+  const loadTicker = setInterval(() => {
+    const progress = Math.min(92, Math.floor((performance.now() - startedAt) / 15));
+    progressBar.style.width = progress + '%'; progressLabel.textContent = progress + '%';
+  }, 80);
+  const finishLoading = () => {
+    clearInterval(loadTicker); progressBar.style.width = '100%'; progressLabel.textContent = '100%';
+    setTimeout(() => { loadingScreen.classList.add('loaded'); setTimeout(() => loadingScreen.remove(), 650); }, 180);
+  };
+  if (document.readyState === 'complete') setTimeout(finishLoading, 350);
+  else window.addEventListener('load', () => setTimeout(finishLoading, 350), { once: true });
+}
 function startGame() {
   readTrainerCustomization();
   if (!state.started) {

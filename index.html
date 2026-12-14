@@ -10,6 +10,10 @@
   <body>
     <main id="game" aria-label="Emberbound 3D adventure">
       <div id="scene" aria-hidden="true"></div>
+      <section id="loading-screen" class="loading-screen" aria-label="Loading Emberbound">
+        <div class="loading-brand"><span class="loading-mark">E</span><span><b>EMBERBOUND</b><small>THE WORLD IS WAKING</small></span></div>
+        <div class="loading-bottom"><div class="loading-status"><span>PREPARING ASTRA</span><span id="loading-percent">0%</span></div><div class="loading-track"><i id="loading-progress"></i></div><p>Gathering your companions…</p></div>
+      </section>
 
       <header class="topbar">
         <div class="brand-lockup"><span class="brand-mark">E</span><div><b>EMBERBOUND</b><small>ASTRA ADVENTURE</small></div></div>
@@ -133,13 +137,17 @@
       <section id="online-modal" class="online-modal" hidden aria-label="Online multiplayer room">
         <div class="online-card glass-card">
           <button id="online-close" class="close-help" aria-label="Close online play">×</button>
-          <div class="card-kicker">ASTRA NETWORK</div>
-          <h2>Play online</h2>
-          <p>Host a room and share its code with a friend, or join their room.</p>
-          <button id="host-room" class="primary-button online-primary">HOST A ROOM <span>→</span></button>
-          <div class="room-join"><input id="room-code-input" maxlength="6" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code"><button id="join-room" class="online-secondary">JOIN</button></div>
-          <div id="online-status" class="online-status" aria-live="polite">Connect with another player in the same world.</div>
-          <div id="active-room" class="active-room" hidden><span>ROOM CODE</span><b id="active-room-code">------</b><button id="copy-room">COPY CODE</button></div>
+          <div class="network-orbit"><span>✦</span><i></i></div>
+          <div class="card-kicker">ASTRA NETWORK · 2 PLAYERS</div>
+          <h2>Adventure together</h2>
+          <p>Start a private room for a friend, or enter their six-letter code. Your progress stays on this device.</p>
+          <div class="multiplayer-options">
+            <button id="host-room" class="primary-button online-primary"><span class="option-icon">＋</span><span class="option-copy"><b>CREATE A ROOM</b><small>Invite a friend to your world</small></span><span>→</span></button>
+            <div class="join-divider"><span>OR JOIN A FRIEND</span></div>
+            <div class="room-join"><input id="room-code-input" maxlength="6" autocomplete="off" placeholder="ENTER ROOM CODE" aria-label="Room code"><button id="join-room" class="online-secondary">JOIN</button></div>
+          </div>
+          <div id="online-status" class="online-status" aria-live="polite">Both players need to keep Emberbound open while they play.</div>
+          <div id="active-room" class="active-room" hidden><span>YOUR ROOM CODE</span><b id="active-room-code">------</b><button id="copy-room">COPY CODE</button></div>
           <button id="leave-room" class="leave-room" disabled>LEAVE ROOM</button>
         </div>
       </section>
