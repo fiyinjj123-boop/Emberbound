@@ -1556,10 +1556,31 @@ renderer?.domElement.addEventListener('lostpointercapture', () => { pointerLook 
 renderer?.domElement.addEventListener('wheel', (event) => { if (!state.firstPerson) state.distance = THREE.MathUtils.clamp(state.distance + event.deltaY * 0.012, 7, 34); }, { passive: true });
 
 const stick = $('#virtual-stick'), knob = $('#stick-knob');
-stick.addEventListener('pointerdown', (event) => { event.preventDefault(); touchState.stickId = event.pointerId; stick.setPointerCapture(event.pointerId); moveStick(event); });
+// Use pointer events for mouse/pen, and native touch events for mobile browsers.
+stick.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'touch') return;
+  event.preventDefault(); touchState.stickId = event.pointerId; stick.setPointerCapture(event.pointerId); moveStick(event);
+});
 stick.addEventListener('pointermove', (event) => { if (event.pointerId === touchState.stickId) moveStick(event); });
 stick.addEventListener('pointerup', releaseStick);
 stick.addEventListener('pointercancel', releaseStick);
+stick.addEventListener('touchstart', (event) => {
+  event.preventDefault();
+  if (touchState.stickId !== null) return;
+  touchState.stickId = -1;
+  moveStick(event.changedTouches[0]);
+}, { passive: false });
+stick.addEventListener('touchmove', (event) => {
+  event.preventDefault();
+  if (touchState.stickId === -1 && event.touches.length) moveStick(event.touches[0]);
+}, { passive: false });
+const releaseTouchStick = (event) => {
+  if (touchState.stickId !== -1) return;
+  event.preventDefault();
+  touchState.stickId = null; touchState.stick.set(0, 0); knob.style.transform = '';
+};
+stick.addEventListener('touchend', releaseTouchStick, { passive: false });
+stick.addEventListener('touchcancel', releaseTouchStick, { passive: false });
 function moveStick(event) {
   const rect = stick.getBoundingClientRect();
   const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
