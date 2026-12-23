@@ -1172,8 +1172,8 @@ function showToast(message) {
 
 function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
-  const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
-    (keyDown.has('w') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
+  const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('keyd') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('keya') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
+    (keyDown.has('w') || keyDown.has('keyw') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('keys') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
   if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden || !$('#medal-modal').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
@@ -1509,12 +1509,18 @@ for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) cr
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
+  const code = event.code.toLowerCase();
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'f5', 'f6', 'escape', 'tab'].includes(key)) event.preventDefault();
   if (key === 'escape' && document.pointerLockElement) document.exitPointerLock();
   if (!keyDown.has(key)) pressed.add(key);
   keyDown.add(key);
+  // Use physical key codes as a fallback for browsers/layouts that report unusual key values.
+  if (['keyw', 'keya', 'keys', 'keyd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(code)) keyDown.add(code);
 });
-window.addEventListener('keyup', (event) => keyDown.delete(event.key.toLowerCase()));
+window.addEventListener('keyup', (event) => {
+  keyDown.delete(event.key.toLowerCase());
+  keyDown.delete(event.code.toLowerCase());
+});
 window.addEventListener('blur', () => keyDown.clear());
 
 renderer?.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
