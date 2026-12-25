@@ -1510,6 +1510,8 @@ function exitCardboardVR() {
   state.firstPerson = false;
   if (playerOne) playerOne.root.visible = true;
   gameEl.classList.remove('vr-active', 'cardboard-vr');
+  const exitButton = $('#vr-exit-button');
+  if (exitButton) exitButton.hidden = true;
   renderer.setScissorTest(false);
   $('#vr-button').textContent = 'ENTER VR';
   $('#vr-status').textContent = 'VR mode ended. Tap ENTER VR to return.';
@@ -1536,6 +1538,16 @@ async function enterVR() {
     state.firstPerson = true;
     playerOne.root.visible = false;
     gameEl.classList.add('vr-active', 'cardboard-vr');
+    let exitButton = $('#vr-exit-button');
+    if (!exitButton) {
+      exitButton = document.createElement('button');
+      exitButton.id = 'vr-exit-button';
+      exitButton.type = 'button';
+      exitButton.textContent = 'EXIT VR';
+      exitButton.addEventListener('click', exitCardboardVR);
+      gameEl.appendChild(exitButton);
+    }
+    exitButton.hidden = false;
     window.addEventListener('deviceorientation', handleDeviceOrientation, true);
     button.disabled = false;
     button.textContent = 'EXIT VR';
