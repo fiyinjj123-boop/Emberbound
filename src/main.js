@@ -1527,7 +1527,9 @@ function updateVRControllers() {
   if (buttons[0]?.pressed && state.jumpY[0] === 0 && !state.battle) state.jumpV[0] = 6.4;
   if (buttons[1]?.pressed) touchState.action = true;
 }
-\n$('#vr-button').addEventListener('click', enterVR);\n$('#singleplayer-button').addEventListener('click', () => startGame());
+
+$('#vr-button').addEventListener('click', enterVR);
+$('#singleplayer-button').addEventListener('click', () => startGame());
 $('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
 $('#map-close').addEventListener('click', () => setMapOpen(false));
