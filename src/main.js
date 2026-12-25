@@ -1562,38 +1562,48 @@ renderer?.domElement.addEventListener('lostpointercapture', () => { pointerLook 
 renderer?.domElement.addEventListener('wheel', (event) => { if (!state.firstPerson) state.distance = THREE.MathUtils.clamp(state.distance + event.deltaY * 0.012, 7, 34); }, { passive: true });
 
 const stick = $('#virtual-stick'), knob = $('#stick-knob');
-// Use one Pointer Events path for mouse, pen, and touch. Pointer capture keeps
-// receiving movement even when a finger slides outside the joystick circle.
+// One pointer path for touch, pen, and mouse. Track on window as well as
+// the stick so dragging remains reliable if the browser drops pointer capture.
 stick.style.touchAction = 'none';
-stick.addEventListener('pointerdown', (event) => {
-  if (touchState.stickId !== null) return;
+stick.style.userSelect = 'none';
+stick.addEventListener('contextmenu', event => event.preventDefault());
+stick.addEventListener('pointerdown', event => {
+  if (touchState.stickId !== null || state.battle || !state.started) return;
   event.preventDefault();
   touchState.stickId = event.pointerId;
-  stick.setPointerCapture(event.pointerId);
+  try { stick.setPointerCapture(event.pointerId); } catch { /* window tracking is the fallback */ }
   moveStick(event);
 });
-stick.addEventListener('pointermove', (event) => {
-  if (event.pointerId === touchState.stickId) {
-    event.preventDefault();
-    moveStick(event);
-  }
-});
-stick.addEventListener('pointerup', releaseStick);
-stick.addEventListener('pointercancel', releaseStick);
+window.addEventListener('pointermove', event => {
+  if (event.pointerId !== touchState.stickId) return;
+  event.preventDefault();
+  moveStick(event);
+}, { passive: false });
+window.addEventListener('pointerup', releaseStick);
+window.addEventListener('pointercancel', releaseStick);
 stick.addEventListener('lostpointercapture', releaseStick);
 function moveStick(event) {
   const rect = stick.getBoundingClientRect();
-  const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
-  const radius = Math.max(1, rect.width * 0.37), length = Math.hypot(dx, dy), scale = length > radius ? radius / length : 1;
-  touchState.stick.set(dx * scale / radius, dy * scale / radius);
-  knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.37);
+  const length = Math.hypot(dx, dy);
+  const scale = length > radius ? radius / length : 1;
+  const x = dx * scale, y = dy * scale;
+  touchState.stick.set(x / radius, y / radius);
+  knob.style.transform = `translate3d(${x}px, ${y}px, 0)`;
 }
 function releaseStick(event) {
-  if (event.pointerId !== touchState.stickId) return;
+  if (touchState.stickId === null || (event.pointerId !== undefined && event.pointerId !== touchState.stickId)) return;
   touchState.stickId = null;
   touchState.stick.set(0, 0);
-  knob.style.transform = '';
+  knob.style.transform = 'translate3d(0, 0, 0)';
 }
+window.addEventListener('blur', () => {
+  touchState.stickId = null;
+  touchState.stick.set(0, 0);
+  knob.style.transform = 'translate3d(0, 0, 0)';
+});
 
 gameEl.classList.toggle('touch-device', navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
 window.addEventListener('resize', () => {
