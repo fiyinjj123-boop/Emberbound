@@ -49,7 +49,6 @@
 /* Emberbound 1.0 — WebXR entry and headset overlay */
 .mode-buttons .vr-mode{background:linear-gradient(115deg,#584b85,#287b83);border:1px solid #b7a9ff55}
 .vr-mode:disabled{opacity:.65;cursor:wait}
-.vr-status{max-width:340px;margin:2px 0 0;color:#e9e2d2b8;font:9px 'DM Mono',monospace;line-height:1.6}
 /* Normal mobile play: keep the joystick above the scene and accept finger drags. */
 #game.touch-device #mobile-controls,
 #game.game-started.touch-device #mobile-controls {
