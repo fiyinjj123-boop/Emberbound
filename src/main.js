@@ -94,7 +94,8 @@ const state = {
 const keyDown = new Set();
 const pressed = new Set();
 const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };
-const vrState = { active: false, move: new THREE.Vector2(), turn: 0, lastTurn: 0, actionDown: false, jumpDown: false };
+const vrState = { active: false, move: new THREE.Vector2(), turn: 0, lastTurn: 0, actionDown: false, jumpDown: false, cardboard: false, orientation: null, orientationReady: false };
+const stereoCamera = new THREE.StereoCamera();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 let renderer;
 try {
@@ -1173,8 +1174,8 @@ function showToast(message) {
 
 function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
-  const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('keyd') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('keya') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
-    (keyDown.has('w') || keyDown.has('keyw') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('keys') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
+  const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('keyd') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('keya') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x + vrState.move.x,
+    (keyDown.has('w') || keyDown.has('keyw') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('keys') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y - vrState.move.y);
   if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden || !$('#medal-modal').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
@@ -1331,12 +1332,14 @@ function frame(now) {
   if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   if (returnPortalMesh) { const pulse = 1 + Math.sin(now * 0.0025 + 1.2) * 0.08; returnPortalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   updateCamera(delta);
+  if (vrState.cardboard && vrState.orientationReady) applyCardboardOrientation();
   updateMapPosition();
   if (onlineSession.connected && onlineSession.channel && now - onlineSession.lastSent > 66) {
     onlineSession.lastSent = now;
     onlineSession.channel.send({ type: 'broadcast', event: 'move', payload: getPlayerSnapshot() });
   }
-  renderer.render(scene, camera);
+  if (vrState.cardboard) renderCardboardStereo();
+  else renderer.render(scene, camera);
   processPressedKeys();
   if (state.started && now - state.lastSave > 15000) { saveGame(); state.lastSave = now; }
   requestAnimationFrame(frame);
@@ -1459,49 +1462,93 @@ function chirp(frequency, duration) {
 }
 
 
+function renderCardboardStereo() {
+  const width = renderer.domElement.width;
+  const height = renderer.domElement.height;
+  const halfWidth = Math.floor(width / 2);
+  stereoCamera.aspect = camera.aspect;
+  stereoCamera.eyeSep = 0.064;
+  stereoCamera.update(camera);
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, halfWidth, height);
+  renderer.setScissor(0, 0, halfWidth, height);
+  renderer.clear();
+  renderer.render(scene, stereoCamera.cameraL);
+  renderer.setViewport(halfWidth, 0, width - halfWidth, height);
+  renderer.setScissor(halfWidth, 0, width - halfWidth, height);
+  renderer.clearDepth();
+  renderer.render(scene, stereoCamera.cameraR);
+  renderer.setScissorTest(false);
+}
+
+function applyCardboardOrientation() {
+  const data = vrState.orientation;
+  if (!data) return;
+  const alpha = THREE.MathUtils.degToRad(data.alpha || 0);
+  const beta = THREE.MathUtils.degToRad(data.beta || 0);
+  const gamma = THREE.MathUtils.degToRad(data.gamma || 0);
+  const screenAngle = THREE.MathUtils.degToRad(screen.orientation?.angle || 0);
+  const deviceEuler = new THREE.Euler(beta, alpha, -gamma, 'YXZ');
+  const deviceQuaternion = new THREE.Quaternion().setFromEuler(deviceEuler);
+  const screenQuaternion = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -screenAngle);
+  const cameraCorrection = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+  camera.quaternion.copy(deviceQuaternion).multiply(screenQuaternion).multiply(cameraCorrection);
+}
+
+function handleDeviceOrientation(event) {
+  if (event.alpha === null || event.beta === null || event.gamma === null) return;
+  vrState.orientation = { alpha: event.alpha, beta: event.beta, gamma: event.gamma };
+  vrState.orientationReady = true;
+}
+
+function exitCardboardVR() {
+  vrState.active = false;
+  vrState.cardboard = false;
+  vrState.orientationReady = false;
+  vrState.orientation = null;
+  vrState.move.set(0, 0);
+  state.firstPerson = false;
+  if (playerOne) playerOne.root.visible = true;
+  gameEl.classList.remove('vr-active', 'cardboard-vr');
+  renderer.setScissorTest(false);
+  $('#vr-button').textContent = 'ENTER VR';
+  $('#vr-status').textContent = 'VR mode ended. Tap ENTER VR to return.';
+  window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
+  camera.position.set(state.player.x, 2.7, state.player.z + state.distance);
+}
+
 async function enterVR() {
-  if (!navigator.xr || !renderer?.xr) {
-    showToast('VR needs a WebXR-compatible headset browser.');
-    $('#vr-status').textContent = 'WebXR is not available in this browser.';
+  const button = $('#vr-button');
+  if (vrState.cardboard) {
+    exitCardboardVR();
     return;
   }
-  const button = $('#vr-button');
   button.disabled = true;
-  button.textContent = 'CONNECTING TO VR…';
+  button.textContent = 'STARTING VR…';
   try {
-    renderer.xr.enabled = true;
-    renderer.xr.setReferenceSpaceType('local-floor');
-    const session = await navigator.xr.requestSession('immersive-vr', {
-      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay'],
-      domOverlay: { root: gameEl }
-    });
-    await renderer.xr.setSession(session);
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const permission = await DeviceOrientationEvent.requestPermission();
+      if (permission !== 'granted') throw new Error('Motion permission was not granted.');
+    }
     startGame();
     vrState.active = true;
+    vrState.cardboard = true;
     state.firstPerson = true;
     playerOne.root.visible = false;
-    gameEl.classList.add('vr-active');
-    $('#vr-status').textContent = 'VR connected · left stick moves · right stick turns';
-    button.textContent = 'VR CONNECTED';
-    session.addEventListener('end', () => {
-      vrState.active = false;
-      vrState.move.set(0, 0);
-      vrState.turn = 0;
-      state.firstPerson = false;
-      playerOne.root.visible = true;
-      gameEl.classList.remove('vr-active');
-      button.disabled = false;
-      button.textContent = 'ENTER VR';
-      $('#vr-status').textContent = 'VR session ended. You can reconnect any time.';
-      camera.position.set(state.player.x, 2.7, state.player.z + state.distance);
-    }, { once: true });
+    gameEl.classList.add('vr-active', 'cardboard-vr');
+    window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+    button.disabled = false;
+    button.textContent = 'EXIT VR';
+    $('#vr-status').textContent = 'VR Park mode · turn your head to look · use the on-screen stick to move.';
+    if (!('DeviceOrientationEvent' in window)) {
+      $('#vr-status').textContent = 'Stereo VR is active, but this browser does not provide phone head tracking.';
+    }
   } catch (error) {
-    console.error('Unable to enter VR:', error);
+    console.error('Unable to start phone VR:', error);
     button.disabled = false;
     button.textContent = 'ENTER VR';
-    $('#vr-status').textContent = error?.name === 'NotAllowedError'
-      ? 'The headset/browser blocked VR. Open Emberbound inside your headset browser and allow VR.'
-      : 'Could not start VR. Check headset support and try again.';
+    $('#vr-status').textContent = error?.message || 'Could not enable phone motion. Allow motion access and try again.';
+    showToast('Could not start VR. Check motion permission in your browser.');
   }
 }
 function updateVRControllers() {
