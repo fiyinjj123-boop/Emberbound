@@ -93,7 +93,7 @@ const state = {
 
 const keyDown = new Set();
 const pressed = new Set();
-const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };\nconst vrState = { active: false, move: new THREE.Vector2(), turn: 0, lastTurn: 0 };
+const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };\nconst vrState = { active: false, move: new THREE.Vector2(), turn: 0, lastTurn: 0, actionDown: false, jumpDown: false };
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 let renderer;
 try {
