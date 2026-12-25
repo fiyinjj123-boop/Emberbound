@@ -93,7 +93,7 @@ const state = {
 
 const keyDown = new Set();
 const pressed = new Set();
-const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };
+const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };\nconst vrState = { active: false, move: new THREE.Vector2(), turn: 0, lastTurn: 0 };
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 let renderer;
 try {
@@ -1457,7 +1457,76 @@ function chirp(frequency, duration) {
   } catch { /* audio is optional */ }
 }
 
-$('#singleplayer-button').addEventListener('click', () => startGame());
+
+async function enterVR() {
+  if (!navigator.xr || !renderer?.xr) {
+    showToast('VR needs a WebXR-compatible headset browser.');
+    $('#vr-status').textContent = 'WebXR is not available in this browser.';
+    return;
+  }
+  const button = $('#vr-button');
+  button.disabled = true;
+  button.textContent = 'CONNECTING TO VR…';
+  try {
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local-floor');
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay'],
+      domOverlay: { root: gameEl }
+    });
+    await renderer.xr.setSession(session);
+    startGame();
+    vrState.active = true;
+    state.firstPerson = true;
+    playerOne.root.visible = false;
+    gameEl.classList.add('vr-active');
+    $('#vr-status').textContent = 'VR connected · left stick moves · right stick turns';
+    button.textContent = 'VR CONNECTED';
+    session.addEventListener('end', () => {
+      vrState.active = false;
+      vrState.move.set(0, 0);
+      vrState.turn = 0;
+      state.firstPerson = false;
+      playerOne.root.visible = true;
+      gameEl.classList.remove('vr-active');
+      button.disabled = false;
+      button.textContent = 'ENTER VR';
+      $('#vr-status').textContent = 'VR session ended. You can reconnect any time.';
+      camera.position.set(state.player.x, 2.7, state.player.z + state.distance);
+    }, { once: true });
+  } catch (error) {
+    console.error('Unable to enter VR:', error);
+    button.disabled = false;
+    button.textContent = 'ENTER VR';
+    $('#vr-status').textContent = error?.name === 'NotAllowedError'
+      ? 'The headset/browser blocked VR. Open Emberbound inside your headset browser and allow VR.'
+      : 'Could not start VR. Check headset support and try again.';
+  }
+}
+function updateVRControllers() {
+  if (!vrState.active || !renderer.xr.isPresenting) return;
+  const session = renderer.xr.getSession();
+  let left = null, right = null;
+  for (const source of session?.inputSources ?? []) {
+    if (!source.gamepad) continue;
+    if (source.handedness === 'left') left = source.gamepad;
+    if (source.handedness === 'right') right = source.gamepad;
+  }
+  const axes = left?.axes ?? [];
+  const x = axes.length >= 4 ? axes[2] : axes[0] ?? 0;
+  const y = axes.length >= 4 ? axes[3] : axes[1] ?? 0;
+  vrState.move.set(Math.abs(x) > 0.14 ? x : 0, Math.abs(y) > 0.14 ? y : 0);
+  const turnAxes = right?.axes ?? [];
+  const turnX = turnAxes.length >= 4 ? turnAxes[2] : turnAxes[0] ?? 0;
+  if (Math.abs(turnX) > 0.72 && vrState.lastTurn === 0) {
+    state.yaw += Math.sign(turnX) * 0.38;
+    vrState.lastTurn = Math.sign(turnX);
+  } else if (Math.abs(turnX) < 0.25) vrState.lastTurn = 0;
+  const buttons = left?.buttons ?? [];
+  if (buttons[0]?.pressed && state.jumpY[0] === 0 && !state.battle) state.jumpV[0] = 6.4;
+  if (buttons[1]?.pressed) touchState.action = true;
+}
+\n$('#vr-button').addEventListener('click', enterVR);\n$('#singleplayer-button').addEventListener('click', () => startGame());
 $('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
 $('#map-close').addEventListener('click', () => setMapOpen(false));
