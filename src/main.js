@@ -1463,10 +1463,10 @@ function chirp(frequency, duration) {
 
 
 function renderCardboardStereo() {
-  const width = renderer.domElement.width;
-  const height = renderer.domElement.height;
+  const width = innerWidth;
+  const height = innerHeight;
   const halfWidth = Math.floor(width / 2);
-  stereoCamera.aspect = camera.aspect;
+  stereoCamera.aspect = camera.aspect * 0.5;
   stereoCamera.eyeSep = 0.064;
   stereoCamera.update(camera);
   renderer.setScissorTest(true);
