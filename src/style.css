@@ -149,3 +149,25 @@
 #game.cardboard-vr #vr-exit-button {
   display: block !important;
 }
+
+
+/* Normal mobile play: keep the joystick above the scene and accept finger drags. */
+#game.touch-device #mobile-controls,
+#game.game-started.touch-device #mobile-controls {
+  display: flex !important;
+  z-index: 30;
+  pointer-events: none;
+}
+#game.touch-device #virtual-stick {
+  display: block !important;
+  position: relative;
+  z-index: 31;
+  pointer-events: auto !important;
+  touch-action: none !important;
+}
+#game.touch-device #stick-knob {
+  pointer-events: none;
+  will-change: transform;
+}
+#game #vr-button,
+#game .vr-status { display: none !important; }
