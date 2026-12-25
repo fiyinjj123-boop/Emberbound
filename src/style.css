@@ -112,3 +112,21 @@
     pointer-events: none;
   }
 }
+
+
+#vr-exit-button {
+  position: absolute;
+  z-index: 60;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff55;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: #101923dd;
+  color: #fff0d0;
+  font: 700 9px 'DM Mono', monospace;
+  letter-spacing: .1em;
+  touch-action: manipulation;
+}
+#vr-exit-button[hidden] { display: none; }
