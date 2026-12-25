@@ -1562,34 +1562,63 @@ renderer?.domElement.addEventListener('lostpointercapture', () => { pointerLook 
 renderer?.domElement.addEventListener('wheel', (event) => { if (!state.firstPerson) state.distance = THREE.MathUtils.clamp(state.distance + event.deltaY * 0.012, 7, 34); }, { passive: true });
 
 const stick = $('#virtual-stick'), knob = $('#stick-knob');
-// One pointer path for touch, pen, and mouse. Track on window as well as
-// the stick so dragging remains reliable if the browser drops pointer capture.
+let activeStickPointer = null;
+let activeTouchId = null;
+
+// Keep the browser from interpreting a joystick drag as page scrolling,
+// pinch zooming, text selection, or a canvas gesture.
 stick.style.touchAction = 'none';
 stick.style.userSelect = 'none';
+stick.style.webkitUserSelect = 'none';
+stick.style.webkitTapHighlightColor = 'transparent';
 stick.addEventListener('contextmenu', event => event.preventDefault());
 
-// Pointer Events (mouse/pen and most touch browsers).
+function moveStick(clientX, clientY) {
+  const rect = stick.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const dx = clientX - (rect.left + rect.width / 2);
+  const dy = clientY - (rect.top + rect.height / 2);
+  const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.37);
+  const length = Math.hypot(dx, dy);
+  const scale = length > radius ? radius / length : 1;
+  const x = dx * scale, y = dy * scale;
+  touchState.stick.set(x / radius, y / radius);
+  knob.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+}
+function resetStick() {
+  activeStickPointer = null;
+  activeTouchId = null;
+  touchState.stickId = null;
+  touchState.stick.set(0, 0);
+  knob.style.transform = 'translate3d(0, 0, 0)';
+}
+
+// Pointer events are handled on the stick itself while pointer capture keeps
+// the drag alive even when a finger moves outside its circular hit area.
 stick.addEventListener('pointerdown', event => {
-  if (touchState.stickId !== null || state.battle || !state.started) return;
+  if (activeStickPointer !== null || state.battle || !state.started) return;
   event.preventDefault();
+  activeStickPointer = event.pointerId;
   touchState.stickId = event.pointerId;
-  try { stick.setPointerCapture(event.pointerId); } catch { /* touch fallback below */ }
+  try { stick.setPointerCapture(event.pointerId); } catch {}
   moveStick(event.clientX, event.clientY);
 });
-window.addEventListener('pointermove', event => {
-  if (event.pointerId !== touchState.stickId) return;
+stick.addEventListener('pointermove', event => {
+  if (event.pointerId !== activeStickPointer) return;
   event.preventDefault();
   moveStick(event.clientX, event.clientY);
-}, { passive: false });
-window.addEventListener('pointerup', releaseStick);
-window.addEventListener('pointercancel', releaseStick);
-stick.addEventListener('lostpointercapture', releaseStick);
+});
+function finishStickPointer(event) {
+  if (event.pointerId !== activeStickPointer) return;
+  resetStick();
+}
+stick.addEventListener('pointerup', finishStickPointer);
+stick.addEventListener('pointercancel', finishStickPointer);
+stick.addEventListener('lostpointercapture', finishStickPointer);
 
-// Explicit Touch Events fallback for Android browsers/WebViews where pointer
-// capture can be interrupted by scrolling or gesture handling.
-let activeTouchId = null;
+// Older touch-only browsers use the equivalent touch path.
 stick.addEventListener('touchstart', event => {
-  if (activeTouchId !== null || touchState.stickId !== null || state.battle || !state.started) return;
+  if (activeTouchId !== null || activeStickPointer !== null || state.battle || !state.started) return;
   const touch = event.changedTouches[0];
   if (!touch) return;
   event.preventDefault();
@@ -1606,38 +1635,12 @@ window.addEventListener('touchmove', event => {
 }, { passive: false });
 function finishTouchStick(event) {
   if (activeTouchId === null) return;
-  const ended = Array.from(event.changedTouches).some(item => item.identifier === activeTouchId);
-  if (!ended) return;
-  activeTouchId = null;
+  if (!Array.from(event.changedTouches).some(item => item.identifier === activeTouchId)) return;
   resetStick();
 }
 window.addEventListener('touchend', finishTouchStick, { passive: true });
 window.addEventListener('touchcancel', finishTouchStick, { passive: true });
-
-function moveStick(clientX, clientY) {
-  const rect = stick.getBoundingClientRect();
-  const dx = clientX - (rect.left + rect.width / 2);
-  const dy = clientY - (rect.top + rect.height / 2);
-  const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.37);
-  const length = Math.hypot(dx, dy);
-  const scale = length > radius ? radius / length : 1;
-  const x = dx * scale, y = dy * scale;
-  touchState.stick.set(x / radius, y / radius);
-  knob.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-}
-function resetStick() {
-  touchState.stickId = null;
-  touchState.stick.set(0, 0);
-  knob.style.transform = 'translate3d(0, 0, 0)';
-}
-function releaseStick(event) {
-  if (touchState.stickId === null || (event.pointerId !== undefined && event.pointerId !== touchState.stickId)) return;
-  resetStick();
-}
-window.addEventListener('blur', () => {
-  activeTouchId = null;
-  resetStick();
-});
+window.addEventListener('blur', resetStick);
 
 gameEl.classList.toggle('touch-device', navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
 window.addEventListener('resize', () => {
