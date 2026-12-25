@@ -1501,6 +1501,23 @@ function handleDeviceOrientation(event) {
   vrState.orientationReady = true;
 }
 
+async function requestLandscapeMode() {
+  // Mobile browsers generally allow orientation locking only after a user
+  // gesture and, on many devices, after entering fullscreen.
+  try {
+    if (!document.fullscreenElement && gameEl.requestFullscreen) {
+      await gameEl.requestFullscreen({ navigationUI: 'hide' });
+    }
+  } catch (error) {
+    console.info('Fullscreen is not available; continuing with the browser viewport.', error);
+  }
+  try {
+    if (screen.orientation?.lock) await screen.orientation.lock('landscape');
+  } catch (error) {
+    console.info('This browser does not allow programmatic landscape locking.', error);
+  }
+}
+
 function exitCardboardVR() {
   vrState.active = false;
   vrState.cardboard = false;
@@ -1516,6 +1533,10 @@ function exitCardboardVR() {
   $('#vr-button').textContent = 'ENTER VR';
   $('#vr-status').textContent = 'VR mode ended. Tap ENTER VR to return.';
   window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
+  try { screen.orientation?.unlock?.(); } catch {}
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
   camera.position.set(state.player.x, 2.7, state.player.z + state.distance);
 }
 
@@ -1532,6 +1553,7 @@ async function enterVR() {
       const permission = await DeviceOrientationEvent.requestPermission();
       if (permission !== 'granted') throw new Error('Motion permission was not granted.');
     }
+    await requestLandscapeMode();
     startGame();
     vrState.active = true;
     vrState.cardboard = true;
