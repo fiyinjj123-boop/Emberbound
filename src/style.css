@@ -130,3 +130,22 @@
   touch-action: manipulation;
 }
 #vr-exit-button[hidden] { display: none; }
+
+
+/* Clean headset test: hide gameplay HUD and touch controls, retain EXIT VR. */
+#game.cardboard-vr .mobile-controls,
+#game.cardboard-vr .mobile-battle-controls,
+#game.cardboard-vr .topbar,
+#game.cardboard-vr .hud-top,
+#game.cardboard-vr .bottom-hud,
+#game.cardboard-vr .location-chip,
+#game.cardboard-vr .controls-copy,
+#game.cardboard-vr .help-button,
+#game.cardboard-vr .battle-panel,
+#game.cardboard-vr .message-card,
+#game.cardboard-vr .toast {
+  display: none !important;
+}
+#game.cardboard-vr #vr-exit-button {
+  display: block !important;
+}
