@@ -94,8 +94,6 @@ const state = {
 const keyDown = new Set();
 const pressed = new Set();
 const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };
-const vrState = { active: false, move: new THREE.Vector2(), turn: 0, lastTurn: 0, actionDown: false, jumpDown: false, cardboard: false, orientation: null, orientationReady: false };
-const stereoCamera = new THREE.StereoCamera();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 let renderer;
 try {
@@ -1174,8 +1172,8 @@ function showToast(message) {
 
 function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
-  const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('keyd') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('keya') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x + vrState.move.x,
-    (keyDown.has('w') || keyDown.has('keyw') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('keys') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y - vrState.move.y);
+  const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('keyd') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('keya') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
+    (keyDown.has('w') || keyDown.has('keyw') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('keys') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
   if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden || !$('#medal-modal').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
@@ -1332,14 +1330,12 @@ function frame(now) {
   if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   if (returnPortalMesh) { const pulse = 1 + Math.sin(now * 0.0025 + 1.2) * 0.08; returnPortalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   updateCamera(delta);
-  if (vrState.cardboard && vrState.orientationReady) applyCardboardOrientation();
   updateMapPosition();
   if (onlineSession.connected && onlineSession.channel && now - onlineSession.lastSent > 66) {
     onlineSession.lastSent = now;
     onlineSession.channel.send({ type: 'broadcast', event: 'move', payload: getPlayerSnapshot() });
   }
-  if (vrState.cardboard) renderCardboardStereo();
-  else renderer.render(scene, camera);
+  renderer.render(scene, camera);
   processPressedKeys();
   if (state.started && now - state.lastSave > 15000) { saveGame(); state.lastSave = now; }
   requestAnimationFrame(frame);
@@ -1462,154 +1458,6 @@ function chirp(frequency, duration) {
 }
 
 
-function renderCardboardStereo() {
-  const width = innerWidth;
-  const height = innerHeight;
-  const halfWidth = Math.floor(width / 2);
-  stereoCamera.aspect = camera.aspect * 0.5;
-  stereoCamera.eyeSep = 0.064;
-  stereoCamera.update(camera);
-  renderer.setScissorTest(true);
-  renderer.setViewport(0, 0, halfWidth, height);
-  renderer.setScissor(0, 0, halfWidth, height);
-  renderer.clear();
-  renderer.render(scene, stereoCamera.cameraL);
-  renderer.setViewport(halfWidth, 0, width - halfWidth, height);
-  renderer.setScissor(halfWidth, 0, width - halfWidth, height);
-  renderer.clearDepth();
-  renderer.render(scene, stereoCamera.cameraR);
-  renderer.setScissorTest(false);
-}
-
-function applyCardboardOrientation() {
-  const data = vrState.orientation;
-  if (!data) return;
-  const alpha = THREE.MathUtils.degToRad(data.alpha || 0);
-  const beta = THREE.MathUtils.degToRad(data.beta || 0);
-  const gamma = THREE.MathUtils.degToRad(data.gamma || 0);
-  const screenAngle = THREE.MathUtils.degToRad(screen.orientation?.angle || 0);
-  const deviceEuler = new THREE.Euler(beta, alpha, -gamma, 'YXZ');
-  const deviceQuaternion = new THREE.Quaternion().setFromEuler(deviceEuler);
-  const screenQuaternion = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -screenAngle);
-  const cameraCorrection = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
-  camera.quaternion.copy(deviceQuaternion).multiply(screenQuaternion).multiply(cameraCorrection);
-}
-
-function handleDeviceOrientation(event) {
-  if (event.alpha === null || event.beta === null || event.gamma === null) return;
-  vrState.orientation = { alpha: event.alpha, beta: event.beta, gamma: event.gamma };
-  vrState.orientationReady = true;
-}
-
-async function requestLandscapeMode() {
-  // Mobile browsers generally allow orientation locking only after a user
-  // gesture and, on many devices, after entering fullscreen.
-  try {
-    if (!document.fullscreenElement && gameEl.requestFullscreen) {
-      await gameEl.requestFullscreen({ navigationUI: 'hide' });
-    }
-  } catch (error) {
-    console.info('Fullscreen is not available; continuing with the browser viewport.', error);
-  }
-  try {
-    if (screen.orientation?.lock) await screen.orientation.lock('landscape');
-  } catch (error) {
-    console.info('This browser does not allow programmatic landscape locking.', error);
-  }
-}
-
-function exitCardboardVR() {
-  vrState.active = false;
-  vrState.cardboard = false;
-  vrState.orientationReady = false;
-  vrState.orientation = null;
-  vrState.move.set(0, 0);
-  state.firstPerson = false;
-  if (playerOne) playerOne.root.visible = true;
-  gameEl.classList.remove('vr-active', 'cardboard-vr');
-  const exitButton = $('#vr-exit-button');
-  if (exitButton) exitButton.hidden = true;
-  renderer.setScissorTest(false);
-  $('#vr-button').textContent = 'ENTER VR';
-  $('#vr-status').textContent = 'VR mode ended. Tap ENTER VR to return.';
-  window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
-  try { screen.orientation?.unlock?.(); } catch {}
-  if (document.fullscreenElement && document.exitFullscreen) {
-    document.exitFullscreen().catch(() => {});
-  }
-  camera.position.set(state.player.x, 2.7, state.player.z + state.distance);
-}
-
-async function enterVR() {
-  const button = $('#vr-button');
-  if (vrState.cardboard) {
-    exitCardboardVR();
-    return;
-  }
-  button.disabled = true;
-  button.textContent = 'STARTING VR…';
-  try {
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      const permission = await DeviceOrientationEvent.requestPermission();
-      if (permission !== 'granted') throw new Error('Motion permission was not granted.');
-    }
-    await requestLandscapeMode();
-    startGame();
-    vrState.active = true;
-    vrState.cardboard = true;
-    state.firstPerson = true;
-    playerOne.root.visible = false;
-    gameEl.classList.add('vr-active', 'cardboard-vr');
-    let exitButton = $('#vr-exit-button');
-    if (!exitButton) {
-      exitButton = document.createElement('button');
-      exitButton.id = 'vr-exit-button';
-      exitButton.type = 'button';
-      exitButton.textContent = 'EXIT VR';
-      exitButton.addEventListener('click', exitCardboardVR);
-      gameEl.appendChild(exitButton);
-    }
-    exitButton.hidden = false;
-    window.addEventListener('deviceorientation', handleDeviceOrientation, true);
-    button.disabled = false;
-    button.textContent = 'EXIT VR';
-    $('#vr-status').textContent = 'VR Park mode · turn your head to look · use the on-screen stick to move.';
-    if (!('DeviceOrientationEvent' in window)) {
-      $('#vr-status').textContent = 'Stereo VR is active, but this browser does not provide phone head tracking.';
-    }
-  } catch (error) {
-    console.error('Unable to start phone VR:', error);
-    button.disabled = false;
-    button.textContent = 'ENTER VR';
-    $('#vr-status').textContent = error?.message || 'Could not enable phone motion. Allow motion access and try again.';
-    showToast('Could not start VR. Check motion permission in your browser.');
-  }
-}
-function updateVRControllers() {
-  if (!vrState.active || !renderer.xr.isPresenting) return;
-  const session = renderer.xr.getSession();
-  let left = null, right = null;
-  for (const source of session?.inputSources ?? []) {
-    if (!source.gamepad) continue;
-    if (source.handedness === 'left') left = source.gamepad;
-    if (source.handedness === 'right') right = source.gamepad;
-  }
-  const axes = left?.axes ?? [];
-  const x = axes.length >= 4 ? axes[2] : axes[0] ?? 0;
-  const y = axes.length >= 4 ? axes[3] : axes[1] ?? 0;
-  vrState.move.set(Math.abs(x) > 0.14 ? x : 0, Math.abs(y) > 0.14 ? y : 0);
-  const turnAxes = right?.axes ?? [];
-  const turnX = turnAxes.length >= 4 ? turnAxes[2] : turnAxes[0] ?? 0;
-  if (Math.abs(turnX) > 0.72 && vrState.lastTurn === 0) {
-    state.yaw += Math.sign(turnX) * 0.38;
-    vrState.lastTurn = Math.sign(turnX);
-  } else if (Math.abs(turnX) < 0.25) vrState.lastTurn = 0;
-  const buttons = left?.buttons ?? [];
-  if (buttons[0]?.pressed && state.jumpY[0] === 0 && !state.battle) state.jumpV[0] = 6.4;
-  if (buttons[1]?.pressed) touchState.action = true;
-}
-
-if ($('#vr-button')) $('#vr-button').addEventListener('click', enterVR);
 $('#singleplayer-button').addEventListener('click', () => startGame());
 $('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
@@ -1714,52 +1562,91 @@ renderer?.domElement.addEventListener('pointercancel', () => { pointerLook = nul
 renderer?.domElement.addEventListener('lostpointercapture', () => { pointerLook = null; });
 renderer?.domElement.addEventListener('wheel', (event) => { if (!state.firstPerson) state.distance = THREE.MathUtils.clamp(state.distance + event.deltaY * 0.012, 7, 34); }, { passive: true });
 
-const stick = $('#virtual-stick'), knob = $('#stick-knob');
-let activeStickPointer = null;
+const stick = $('#virtual-stick');
+const knob = $('#stick-knob');
+let activeTouchId = null;
+let activeMousePointer = null;
+
 stick.style.touchAction = 'none';
 stick.style.userSelect = 'none';
 stick.style.webkitUserSelect = 'none';
-stick.style.webkitTapHighlightColor = 'transparent';
 
-function moveStick(clientX, clientY) {
+function setStickFromPoint(clientX, clientY) {
   const rect = stick.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const dx = clientX - (rect.left + rect.width / 2);
-  const dy = clientY - (rect.top + rect.height / 2);
-  const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.37);
-  const length = Math.hypot(dx, dy);
-  const scale = length > radius ? radius / length : 1;
-  const x = dx * scale, y = dy * scale;
-  touchState.stick.set(x / radius, y / radius);
-  knob.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  if (rect.width < 1 || rect.height < 1) return;
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.36);
+  let dx = clientX - centerX;
+  let dy = clientY - centerY;
+  const distance = Math.hypot(dx, dy);
+  if (distance > radius) {
+    const ratio = radius / distance;
+    dx *= ratio;
+    dy *= ratio;
+  }
+  touchState.stick.set(dx / radius, dy / radius);
+  knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
 }
-function resetStick() {
-  activeStickPointer = null;
-  touchState.stickId = null;
+
+function releaseStick() {
+  activeTouchId = null;
+  activeMousePointer = null;
   touchState.stick.set(0, 0);
-  knob.style.transform = 'translate3d(0, 0, 0)';
+  knob.style.transform = 'translate(0,0)';
 }
-stick.addEventListener('pointerdown', event => {
-  if (activeStickPointer !== null || state.battle || !state.started) return;
+
+stick.addEventListener('touchstart', event => {
+  if (activeTouchId !== null || state.battle || !state.started) return;
+  const touch = event.changedTouches[0];
+  if (!touch) return;
   event.preventDefault();
   event.stopPropagation();
-  activeStickPointer = event.pointerId;
-  touchState.stickId = event.pointerId;
+  activeTouchId = touch.identifier;
+  setStickFromPoint(touch.clientX, touch.clientY);
+}, { passive: false });
+
+window.addEventListener('touchmove', event => {
+  if (activeTouchId === null) return;
+  for (const touch of event.changedTouches) {
+    if (touch.identifier === activeTouchId) {
+      event.preventDefault();
+      setStickFromPoint(touch.clientX, touch.clientY);
+      break;
+    }
+  }
+}, { passive: false });
+
+function endStickTouch(event) {
+  if (activeTouchId === null) return;
+  for (const touch of event.changedTouches) {
+    if (touch.identifier === activeTouchId) {
+      releaseStick();
+      break;
+    }
+  }
+}
+window.addEventListener('touchend', endStickTouch, { passive: true });
+window.addEventListener('touchcancel', endStickTouch, { passive: true });
+
+stick.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'touch' || activeMousePointer !== null || state.battle || !state.started) return;
+  event.preventDefault();
+  activeMousePointer = event.pointerId;
   try { stick.setPointerCapture(event.pointerId); } catch {}
-  moveStick(event.clientX, event.clientY);
+  setStickFromPoint(event.clientX, event.clientY);
 });
 window.addEventListener('pointermove', event => {
-  if (event.pointerId !== activeStickPointer) return;
+  if (event.pointerId !== activeMousePointer) return;
   event.preventDefault();
-  moveStick(event.clientX, event.clientY);
+  setStickFromPoint(event.clientX, event.clientY);
 }, { passive: false });
-function finishStickPointer(event) {
-  if (event.pointerId !== activeStickPointer) return;
-  resetStick();
+function endStickPointer(event) {
+  if (event.pointerId === activeMousePointer) releaseStick();
 }
-window.addEventListener('pointerup', finishStickPointer);
-window.addEventListener('pointercancel', finishStickPointer);
-window.addEventListener('blur', resetStick);
+window.addEventListener('pointerup', endStickPointer);
+window.addEventListener('pointercancel', endStickPointer);
+window.addEventListener('blur', releaseStick);
 gameEl.classList.toggle('touch-device', navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
 window.addEventListener('resize', () => {
   if (!renderer) return;
