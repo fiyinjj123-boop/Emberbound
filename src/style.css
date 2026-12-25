@@ -50,107 +50,6 @@
 .mode-buttons .vr-mode{background:linear-gradient(115deg,#584b85,#287b83);border:1px solid #b7a9ff55}
 .vr-mode:disabled{opacity:.65;cursor:wait}
 .vr-status{max-width:340px;margin:2px 0 0;color:#e9e2d2b8;font:9px 'DM Mono',monospace;line-height:1.6}
-#game.vr-active .topbar,#game.vr-active .hud-top,#game.vr-active .bottom-hud,#game.vr-active .location-chip{pointer-events:auto}
-#game.vr-active .welcome-screen{display:none}
-#game.vr-active .mobile-controls{display:flex!important}
-
-
-/* VR Park phone viewer: side-by-side Cardboard lenses and phone touch controls. */
-#game.cardboard-vr #scene,
-#game.cardboard-vr #scene canvas {
-  width: 100%;
-  height: 100%;
-}
-#game.cardboard-vr #scene canvas {
-  display: block;
-  touch-action: none;
-}
-#game.cardboard-vr .topbar,
-#game.cardboard-vr .hud-top,
-#game.cardboard-vr .bottom-hud,
-#game.cardboard-vr .location-chip,
-#game.cardboard-vr #message-card {
-  display: none !important;
-}
-#game.cardboard-vr .mobile-controls {
-  display: flex !important;
-  z-index: 40;
-  pointer-events: none;
-}
-#game.cardboard-vr .virtual-stick,
-#game.cardboard-vr .mobile-buttons,
-#game.cardboard-vr .mobile-action {
-  pointer-events: auto;
-}
-#game.cardboard-vr .virtual-stick {
-  left: max(18px, env(safe-area-inset-left));
-  bottom: max(22px, env(safe-area-inset-bottom));
-}
-#game.cardboard-vr .mobile-buttons {
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
-}
-#game.cardboard-vr .mobile-action {
-  min-width: 48px;
-  min-height: 48px;
-  font-size: 9px;
-  touch-action: none;
-}
-@media (orientation: portrait) {
-  #game.cardboard-vr::after {
-    content: "Rotate your phone to landscape for VR Park";
-    position: absolute;
-    z-index: 45;
-    top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: #101923df;
-    color: #fff0d0;
-    font: 9px 'DM Mono', monospace;
-    pointer-events: none;
-  }
-}
-
-
-#vr-exit-button {
-  position: absolute;
-  z-index: 60;
-  top: max(10px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  border: 1px solid #ffffff55;
-  border-radius: 999px;
-  padding: 8px 14px;
-  background: #101923dd;
-  color: #fff0d0;
-  font: 700 9px 'DM Mono', monospace;
-  letter-spacing: .1em;
-  touch-action: manipulation;
-}
-#vr-exit-button[hidden] { display: none; }
-
-
-/* Clean headset test: hide gameplay HUD and touch controls, retain EXIT VR. */
-#game.cardboard-vr .mobile-controls,
-#game.cardboard-vr .mobile-battle-controls,
-#game.cardboard-vr .topbar,
-#game.cardboard-vr .hud-top,
-#game.cardboard-vr .bottom-hud,
-#game.cardboard-vr .location-chip,
-#game.cardboard-vr .controls-copy,
-#game.cardboard-vr .help-button,
-#game.cardboard-vr .battle-panel,
-#game.cardboard-vr .message-card,
-#game.cardboard-vr .toast {
-  display: none !important;
-}
-#game.cardboard-vr #vr-exit-button {
-  display: block !important;
-}
-
-
 /* Normal mobile play: keep the joystick above the scene and accept finger drags. */
 #game.touch-device #mobile-controls,
 #game.game-started.touch-device #mobile-controls {
@@ -169,5 +68,21 @@
   pointer-events: none;
   will-change: transform;
 }
-#game #vr-button,
-#game .vr-status { display: none !important; }
+
+/* Lightweight, touch-first joystick for normal mode. */
+#game.touch-device #mobile-controls {
+  display: flex !important;
+  z-index: 30;
+  pointer-events: none;
+}
+#game.touch-device #virtual-stick {
+  display: block !important;
+  pointer-events: auto !important;
+  touch-action: none !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#game.touch-device #stick-knob {
+  pointer-events: none;
+  will-change: transform;
+}
