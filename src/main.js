@@ -1499,7 +1499,7 @@ function updateActors(delta) {
     return velocity.length();
   };
   const old1 = new THREE.Vector3();
-  const sprinting = !state.battle && (keyDown.has('shift') || touchState.sprint);\n  const moving1 = applyMove(p1Input, state.player, state.velocity, sprinting ? 7.2 : 4.25, old1, playerOne);
+  const sprinting = !state.battle && (keyDown.has('control') || touchState.sprint);\n  const moving1 = applyMove(p1Input, state.player, state.velocity, sprinting ? 7.2 : 4.25, old1, playerOne);
   syncCompanion();
   let moving2 = 0;
   if (onlineSession.peerPresent && onlineSession.peerTarget) {
@@ -1541,7 +1541,7 @@ function updateActors(delta) {
 
 function animateAdventurer(actor, position, speed, phase, delta) {
   const playerIndex = actor === playerTwo ? 1 : 0;
-  const crouching = playerIndex === 0 ? (keyDown.has('control') || touchState.crouch) : state.crouch2;
+  const crouching = playerIndex === 0 ? (keyDown.has('shift') || touchState.crouch) : state.crouch2;
   const jumpY = state.jumpY[playerIndex], motion = actor.animation;
   const airborne = jumpY > 0.05;
   if (motion.airborne && !airborne) motion.landing = 1;
