@@ -1860,7 +1860,8 @@ function playOpeningCutscene(onComplete) {
   if (!panel || introPlaying) return;
   introPlaying = true;
   panel.hidden = false;
-  panel.classList.remove('is-ending');
+  panel.classList.remove('is-ending', 'beat-0', 'beat-1', 'beat-2', 'beat-3');
+  panel.classList.add('beat-0');
   const line = $('#intro-line'), subline = $('#intro-subline'), fill = $('#intro-progress-fill');
   const scenes = [
     [0, 'Beyond the last familiar road…', 'A quiet world waits beneath an ancient light.'],
@@ -1888,6 +1889,11 @@ function playOpeningCutscene(onComplete) {
     const scene = [...scenes].reverse().find(item => elapsed >= item[0]) || scenes[0];
     line.textContent = scene[1];
     subline.textContent = scene[2];
+    const beatIndex = scenes.indexOf(scene);
+    panel.classList.remove('beat-0', 'beat-1', 'beat-2', 'beat-3');
+    panel.classList.add('beat-' + beatIndex);
+    line.animate([{ opacity: 0, transform: 'translateY(18px) scale(.96)', filter: 'blur(8px)' }, { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0)' }], { duration: 850, easing: 'cubic-bezier(.2,.75,.2,1)' });
+    subline.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 1000, delay: 120, fill: 'both' });
     fill.style.width = Math.min(100, elapsed / 18000 * 100) + '%';
     if (elapsed >= 18000) finish();
   }, 80);
