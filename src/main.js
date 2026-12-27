@@ -1564,8 +1564,7 @@ renderer?.domElement.addEventListener('wheel', (event) => { if (!state.firstPers
 
 const stick = $('#virtual-stick');
 const knob = $('#stick-knob');
-let activeTouchId = null;
-let activeMousePointer = null;
+let activeStickPointer = null;
 
 stick.style.touchAction = 'none';
 stick.style.userSelect = 'none';
@@ -1586,68 +1585,42 @@ function setStickFromPoint(clientX, clientY) {
     dy *= ratio;
   }
   touchState.stick.set(dx / radius, dy / radius);
-  knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
 }
 
 function releaseStick() {
-  activeTouchId = null;
-  activeMousePointer = null;
+  activeStickPointer = null;
   touchState.stick.set(0, 0);
-  knob.style.transform = 'translate(0,0)';
+  knob.style.transform = 'translate(0, 0)';
 }
-
-stick.addEventListener('touchstart', event => {
-  if (activeTouchId !== null || state.battle || !state.started) return;
-  const touch = event.changedTouches[0];
-  if (!touch) return;
-  event.preventDefault();
-  event.stopPropagation();
-  activeTouchId = touch.identifier;
-  setStickFromPoint(touch.clientX, touch.clientY);
-}, { passive: false });
-
-window.addEventListener('touchmove', event => {
-  if (activeTouchId === null) return;
-  for (const touch of event.changedTouches) {
-    if (touch.identifier === activeTouchId) {
-      event.preventDefault();
-      setStickFromPoint(touch.clientX, touch.clientY);
-      break;
-    }
-  }
-}, { passive: false });
-
-function endStickTouch(event) {
-  if (activeTouchId === null) return;
-  for (const touch of event.changedTouches) {
-    if (touch.identifier === activeTouchId) {
-      releaseStick();
-      break;
-    }
-  }
-}
-window.addEventListener('touchend', endStickTouch, { passive: true });
-window.addEventListener('touchcancel', endStickTouch, { passive: true });
 
 stick.addEventListener('pointerdown', event => {
-  if (event.pointerType === 'touch' || activeMousePointer !== null || state.battle || !state.started) return;
+  if (activeStickPointer !== null || state.battle || !state.started) return;
   event.preventDefault();
-  activeMousePointer = event.pointerId;
+  activeStickPointer = event.pointerId;
   try { stick.setPointerCapture(event.pointerId); } catch {}
   setStickFromPoint(event.clientX, event.clientY);
 });
-window.addEventListener('pointermove', event => {
-  if (event.pointerId !== activeMousePointer) return;
+
+stick.addEventListener('pointermove', event => {
+  if (event.pointerId !== activeStickPointer) return;
   event.preventDefault();
   setStickFromPoint(event.clientX, event.clientY);
-}, { passive: false });
+});
+
 function endStickPointer(event) {
-  if (event.pointerId === activeMousePointer) releaseStick();
+  if (event.pointerId === activeStickPointer) releaseStick();
 }
-window.addEventListener('pointerup', endStickPointer);
-window.addEventListener('pointercancel', endStickPointer);
+stick.addEventListener('pointerup', endStickPointer);
+stick.addEventListener('pointercancel', endStickPointer);
+stick.addEventListener('lostpointercapture', endStickPointer);
 window.addEventListener('blur', releaseStick);
-gameEl.classList.toggle('touch-device', navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    keyDown.clear();
+    releaseStick();
+  }
+});
 window.addEventListener('resize', () => {
   if (!renderer) return;
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
