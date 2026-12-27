@@ -1767,7 +1767,7 @@ function frame(now) {
   if (waterMesh) { waterMesh.position.x = Math.sin(now * 0.001) * 0.06; waterMesh.material.color.setHSL(0.53 + Math.sin(now * 0.0004) * 0.012, 0.55, 0.57); }
   if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   if (returnPortalMesh) { const pulse = 1 + Math.sin(now * 0.0025 + 1.2) * 0.08; returnPortalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
-  updateCamera(delta);
+  if (!playerEditorActive) updateCamera(delta);
   updateMapPosition();
   if (onlineSession.connected && onlineSession.channel && now - onlineSession.lastSent > 66) {
     onlineSession.lastSent = now;
