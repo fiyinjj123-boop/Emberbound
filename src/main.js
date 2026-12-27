@@ -120,6 +120,7 @@ try {
   $('#message-card').classList.add('visible');
 }
 
+let playerEditorActive = false;
 let scene, worldRoot, actorRoot, playerOne, playerTwo, companion, companionTail, companionEars = [], questCreature, battleCreature, waterMesh, portalMesh, returnPortalMesh;
 let hemiLight, sunLight, fillLight, cloudRoot, dayNightClock = 0;
 let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, audioContext;
@@ -1739,7 +1740,7 @@ function frame(now) {
     }
   }
   if (state.battle) pals?.forEach((pal) => { pal.bubble.hidden = true; });
-  if (!state.battle) updateActors(delta);
+  if (!state.battle && !playerEditorActive) updateActors(delta);
   else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); animateCreature(companion, now, delta, true); }
   animateCreature(questCreature, now, delta);
   animateCreature(battleCreature, now, delta, true);
@@ -1779,6 +1780,7 @@ function frame(now) {
 }
 
 function processPressedKeys() {
+  if (playerEditorActive) { pressed.clear(); return; }
   if (!$('#medal-modal').hidden) { if (pressed.delete('escape')) setMedalBoxOpen(false); return; }
   if (!$('#party-modal').hidden) {
     if (pressed.delete('escape') || pressed.delete('tab')) setPartyOpen(false);
@@ -1826,6 +1828,66 @@ function refreshTrainerPreview() {
   const old=playerOne.root, pos=state.player.clone(); old.removeFromParent(); disposeGroup(old);
   playerOne=makeAdventurer(0x45678f,0xc95032,trainerProfile); playerOne.root.position.copy(pos); actorRoot.add(playerOne.root);
 }
+
+function initPlayerEditor() {
+  const button=document.createElement('button');
+  button.id='player-editor-button';button.className='online-button';button.textContent='PLAYER';button.title='Customize your 3D player';
+  const top=$('.top-actions');if(top)top.insertBefore(button,$('#editor-button')||$('#sound-toggle'));
+  const panel=document.createElement('section');panel.id='player-editor';panel.hidden=true;
+  panel.innerHTML=`
+    <header class="pe-top"><div><b>PLAYER WORKSHOP</b><small>3D CHARACTER STUDIO</small></div><div class="pe-actions"><span id="pe-status">LIVE PREVIEW</span><button id="pe-reset">RESET</button><button id="pe-done">SAVE & CLOSE ×</button></div></header>
+    <div class="pe-stage"><div class="pe-stage-title">CHARACTER PREVIEW <span>DRAG TO ROTATE · SCROLL TO ZOOM</span></div><div class="pe-hint">Your changes update the in-game character</div></div>
+    <aside class="pe-controls"><div class="pe-kicker">IDENTITY</div><label>PLAYER NAME<input id="pe-name" maxlength="16" value="WAYFARER"></label><div class="pe-kicker">APPEARANCE</div><label>JACKET COLOR<input id="pe-outfit" type="color" value="#e26c45"></label><label>SKIN TONE<input id="pe-skin" type="color" value="#f1c49a"></label><label>HAIRSTYLE<select id="pe-hair"><option value="swept">Swept</option><option value="spiky">Spiky</option><option value="long">Long</option></select></label><div class="pe-tip">Tip: rotate the model to inspect your character from every angle.</div></aside>`;
+  document.body.append(panel);
+  const stage=panel.querySelector('.pe-stage'),done=panel.querySelector('#pe-done');
+  let saved=null,drag=null,yaw=0.35,distance=7.2;
+  const previewTarget=new THREE.Vector3(0,1.05,0);
+  function apply(){
+    trainerProfile={...trainerProfile,name:panel.querySelector('#pe-name').value.trim()||'WAYFARER',outfit:panel.querySelector('#pe-outfit').value,skin:panel.querySelector('#pe-skin').value,hair:panel.querySelector('#pe-hair').value};
+    refreshTrainerPreview();playerOne.root.position.set(0,0,0);playerOne.root.rotation.y=yaw;
+    panel.querySelector('#pe-status').textContent='LIVE PREVIEW · UPDATED';
+    saveGame();
+  }
+  function open(){
+    if(playerEditorActive)return;
+    if(document.pointerLockElement)document.exitPointerLock();
+    saved={parent:renderer.domElement.parentElement,world:worldRoot.visible,actors:actorRoot.visible,children:actorRoot.children.map(o=>[o,o.visible]),background:scene.background.clone(),fog:scene.fog?.color.clone(),camera:camera.position.clone(),yaw:state.yaw,pitch:state.pitch,distance:state.distance,player:state.player.clone(),player2:state.player2.clone()};
+    playerEditorActive=true;panel.hidden=false;button.classList.add('editor-active');
+    worldRoot.visible=false;actorRoot.visible=true;
+    actorRoot.children.forEach(o=>o.visible=o===playerOne.root);
+    playerOne.root.position.set(0,0,0);playerOne.root.rotation.y=yaw;
+    scene.background=new THREE.Color(0x263b48);if(scene.fog)scene.fog.color.set(0x263b48);
+    renderer.domElement.style.cursor='grab';stage.appendChild(renderer.domElement);
+    panel.querySelector('#pe-name').value=trainerProfile.name||'WAYFARER';
+    panel.querySelector('#pe-outfit').value=trainerProfile.outfit||'#e26c45';
+    panel.querySelector('#pe-skin').value=trainerProfile.skin||'#f1c49a';
+    panel.querySelector('#pe-hair').value=trainerProfile.hair||'swept';
+    yaw=0.35;distance=7.2;camera.position.set(4.4,3.0,6.1);camera.lookAt(previewTarget);resize();
+  }
+  function resize(){const r=stage.getBoundingClientRect();if(!panel.hidden&&r.width&&r.height){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}}
+  function close(){
+    if(!playerEditorActive)return;
+    playerEditorActive=false;panel.hidden=true;button.classList.remove('editor-active');
+    renderer.domElement.style.cursor='';saved.parent?.appendChild(renderer.domElement);
+    worldRoot.visible=saved.world;actorRoot.visible=saved.actors;
+    saved.children.forEach(([o,v])=>{if(o.parent===actorRoot)o.visible=v;});
+    scene.background=saved.background;if(scene.fog&&saved.fog)scene.fog.color.copy(saved.fog);
+    state.player.copy(saved.player);state.player2.copy(saved.player2);state.yaw=saved.yaw;state.pitch=saved.pitch;state.distance=saved.distance;
+    playerOne.root.position.copy(state.player);resizeGameCanvas();
+  }
+  function resizeGameCanvas(){const host=renderer.domElement.parentElement||sceneHost,r=host.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
+  button.onclick=open;done.onclick=()=>{saveGame();close();showToast('PLAYER APPEARANCE SAVED');};
+  panel.querySelector('#pe-reset').onclick=()=>{panel.querySelector('#pe-name').value='WAYFARER';panel.querySelector('#pe-outfit').value='#e26c45';panel.querySelector('#pe-skin').value='#f1c49a';panel.querySelector('#pe-hair').value='swept';apply();};
+  ['#pe-name','#pe-outfit','#pe-skin','#pe-hair'].forEach(sel=>panel.querySelector(sel).addEventListener('input',apply));
+  stage.addEventListener('pointerdown',e=>{if(!playerEditorActive)return;drag={x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId);renderer.domElement.style.cursor='grabbing';});
+  stage.addEventListener('pointermove',e=>{if(!drag||!playerEditorActive)return;yaw+=(e.clientX-drag.x)*.012;drag={x:e.clientX,y:e.clientY};playerOne.root.rotation.y=yaw;});
+  stage.addEventListener('pointerup',()=>{drag=null;if(playerEditorActive)renderer.domElement.style.cursor='grab';});
+  stage.addEventListener('pointercancel',()=>{drag=null;});
+  stage.addEventListener('wheel',e=>{if(!playerEditorActive)return;e.preventDefault();distance=THREE.MathUtils.clamp(distance+e.deltaY*.008,4.2,11);const a=yaw;camera.position.set(Math.sin(a)*distance*.72,2.0+distance*.18,Math.cos(a)*distance*.72);camera.lookAt(previewTarget);},{passive:false});
+  new ResizeObserver(resize).observe(stage);
+}
+
+if(renderer)initPlayerEditor();
 const loadingScreen = $('#loading-screen');
 if (loadingScreen) {
   const startedAt = performance.now();
