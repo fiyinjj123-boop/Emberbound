@@ -66,7 +66,7 @@ export function setupAvatarCatalog({getProfile,getCoins=()=>0,onPurchase=()=>tru
     </div>`;
   document.querySelector('#game')?.append(overlay);
   const previewHost=$('.avatar-preview',overlay),tabs=$('.avatar-tabs',overlay),items=$('.avatar-items',overlay),search=$('.avatar-search',overlay),sort=$('.avatar-sort',overlay),status=$('.avatar-status',overlay),wear=$('.avatar-wear',overlay);
-  let category='Outfits',selected=null,profile={...getProfile()},previewScene,previewCamera,previewRenderer,previewModel,raf=0,dragging=false,lastPoint=null,erase=false;
+  let category='Outfits',selected=null,profile={...getProfile()},previewScene,previewCamera,previewRenderer,previewModel,raf=0;
   const categories=Object.keys(catalog);
   tabs.innerHTML=categories.map(c=>`<button class="avatar-tab ${c===category?'active':''}" data-category="${c}">${c.toUpperCase()}</button>`).join('');
   const owned=()=>new Set(profile.ownedAvatarItems||['outfit:#e26c45','hair:swept','gear:scarf','skin:#f1c49a','skin:#f7d8b8','skin:#e8b0a1']);
@@ -76,9 +76,9 @@ export function setupAvatarCatalog({getProfile,getCoins=()=>0,onPurchase=()=>tru
     if(previewRenderer)return;
     previewScene=new THREE.Scene();previewScene.background=new THREE.Color(0x263c49);
     previewCamera=new THREE.PerspectiveCamera(34,1,.1,30);previewCamera.position.set(3.1,2.4,4.8);previewCamera.lookAt(0,1,0);
-    previewRenderer=new THREE.WebGLRenderer({alpha:false,antialias:true});previewRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));previewRenderer.outputColorSpace=THREE.SRGBColorSpace;previewRenderer.setSize(previewHost.clientWidth,previewHost.clientHeight);previewHost.prepend(previewRenderer.domElement);
+    previewRenderer=new THREE.WebGLRenderer({alpha:false,antialias:false,powerPreference:'low-power'});previewRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1));previewRenderer.outputColorSpace=THREE.SRGBColorSpace;previewRenderer.setSize(previewHost.clientWidth,previewHost.clientHeight);previewHost.prepend(previewRenderer.domElement);
     previewScene.add(new THREE.HemisphereLight(0xe5f5ff,0x48505b,2.2));const light=new THREE.DirectionalLight(0xffe0b2,3);light.position.set(-3,6,4);previewScene.add(light);
-    const floor=new THREE.Mesh(new THREE.CircleGeometry(1.5,48),new THREE.MeshStandardMaterial({color:0x40535a,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;previewScene.add(floor);
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(1.5,24),new THREE.MeshStandardMaterial({color:0x40535a,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;previewScene.add(floor);
     const resize=()=>{if(!previewRenderer)return;const w=Math.max(1,previewHost.clientWidth),h=Math.max(1,previewHost.clientHeight);previewRenderer.setSize(w,h,false);previewCamera.aspect=w/h;previewCamera.updateProjectionMatrix();};new ResizeObserver(resize).observe(previewHost);
     const animate=()=>{if(overlay.hidden){raf=0;return;}if(previewModel)previewModel.root.rotation.y+=.004;previewRenderer.render(previewScene,previewCamera);raf=requestAnimationFrame(animate);};raf=requestAnimationFrame(animate);
   }
