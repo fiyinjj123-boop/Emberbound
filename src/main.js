@@ -764,7 +764,8 @@ function seeded(seed) {
 
 function startEncounter(name, type, boss = false, quest = false) {
   if (state.battle) return;
-  state.battle = { name, type, level: boss ? 5 : (CREATURE_PROFILES[name]?.level ?? (name === 'Nipkit' ? 1 : 2)), hp: 0, maxHp: 0, boss, quest };
+  const rare = !boss && !quest && Math.random() < 0.035;
+  state.battle = { name, type, level: boss ? 5 : (CREATURE_PROFILES[name]?.level ?? (name === 'Nipkit' ? 1 : 2)), hp: 0, maxHp: 0, boss, quest, rare };
   state.battle.maxHp = 18 + state.battle.level * 5;
   state.battle.hp = state.battle.maxHp;
   state.guard = false;
@@ -778,8 +779,14 @@ function startEncounter(name, type, boss = false, quest = false) {
   foePlatform.scale.set(1.25, 1, 0.9);
   mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.12, 12), mat(0x3e8091), worldRoot, [allySpot.x, 0.08, allySpot.z], [1.2, 1, 0.8]);
   battleCreature = makeCreature(name, type, worldRoot, [foeSpot.x, 0.2, foeSpot.z - 0.12]);
+  if (rare && battleCreature?.root) {
+    const aura = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.055, 8, 36), new THREE.MeshStandardMaterial({ color: 0xffdf72, emissive: 0xffb52e, emissiveIntensity: 1.7, metalness: 0.25, roughness: 0.28 }));
+    aura.rotation.x = -Math.PI / 2; aura.position.y = 0.12; aura.name = 'rare-creature-aura';
+    battleCreature.root.add(aura);
+    const glow = new THREE.PointLight(0xffc94f, 2.2, 7); glow.position.set(0, 1.15, 0); battleCreature.root.add(glow);
+  }
   state.distance = 12;
-  state.message = boss ? 'Cindercrown guards the beacon. Stand together and fight!' : `A wild ${name} appears! Weaken it, then befriend it.`;
+  state.message = boss ? 'Cindercrown guards the beacon. Stand together and fight!' : `${rare ? '✨ A RARE ' : 'A wild '}${name}${rare ? ' appears! Its golden aura is extraordinary. ' : ' appears! '}Weaken it, then befriend it.`;
   chirp(530, 0.12);
   updateInterface(); showMessage(state.message, 3600);
 }
@@ -933,7 +940,7 @@ function guard() {
 }
 function capture() {
   if (!state.battle || state.battle.boss) return;
-  const catchChance = Math.min(0.9, 0.12 + (1 - state.battle.hp / state.battle.maxHp) * 0.9);
+  const catchChance = Math.min(0.96, 0.12 + (1 - state.battle.hp / state.battle.maxHp) * 0.9 + (state.battle.rare ? 0.08 : 0));
   if (Math.random() < catchChance) {
     const caught = state.battle;
     const newPartner = { name: caught.name, type: caught.type, level: caught.level, hp: caught.maxHp, maxHp: caught.maxHp, xp: 0, status: '' };
@@ -948,7 +955,7 @@ function capture() {
     if (caught.quest && completedStep === 1) state.tonics++;
     state.battle = null;
     const questTitle = ['THE LITTLE THIEF', 'THREE NOTES', 'THE SCRAP BEAST'][completedStep];
-    state.message = caught.quest ? (completedStep < 3 ? `${caught.name} joined your team! Quest complete: ${questTitle}. +${reward} coins.` : `${caught.name} joins the celebration!`) : `${caught.name} ${state.party.includes(newPartner) ? 'joined your team' : 'was sent to your reserve'}! Keep exploring Astra.`;
+    state.message = caught.quest ? (completedStep < 3 ? `${caught.name} joined your team! Quest complete: ${questTitle}. +${reward} coins.` : `${caught.name} joins the celebration!`) : `${caught.rare ? '✨ Rare ' : ''}${caught.name} ${state.party.includes(newPartner) ? 'joined your team' : 'was sent to your reserve'}! ${caught.rare ? 'Its golden aura makes it a special find. ' : ''}Keep exploring Astra.`;
     if (caught.quest && completedStep === 0) state.message += ' You found a berry.';
     if (caught.quest && completedStep === 1) state.message += ' You found a tonic.';
     chirp(920, 0.22); updateInterface(); rebuildWorld(); showMessage(state.message, 3800); saveGame();
@@ -959,7 +966,7 @@ function capture() {
 }
 function victory() {
   const boss = state.battle.boss;
-  const coinReward = boss ? 40 : 6 + Math.floor(state.battle.level / 2) + (Math.random() < 0.2 ? 4 : 0);
+  const coinReward = boss ? 40 : 6 + Math.floor(state.battle.level / 2) + (state.battle.rare ? 12 : 0) + (Math.random() < 0.2 ? 4 : 0);
   state.coins += coinReward;
   const trainingMessages = awardXp(state.party[0], 8 + Math.floor(state.battle.level / 2));
   state.battle = null;
