@@ -2341,6 +2341,6 @@ function initEditor() {
   function up(e){if(drag&&drag.id===e.pointerId){drag=null;save();}}
   window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
   window.addEventListener('keydown',e=>{if(!editing)return;if(e.key==='Escape')setEditing(false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}if(e.key==='Delete')removeSelected();});
-  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;syncAreaObjects();boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';},40);
+  setInterval(()=>{syncAreaObjects();if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';},40);
 }
 if(renderer)initEditor();
