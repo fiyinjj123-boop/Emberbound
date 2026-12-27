@@ -2290,40 +2290,76 @@ function initEditor() {
   document.body.append(panel);
   const top=document.querySelector('.top-actions'),open=document.createElement('button');open.id='editor-button';open.className='online-button';open.textContent='EDITOR';open.title='Open Emberbound world editor';if(top)top.insertBefore(open,document.querySelector('#sound-toggle'));
   const $=s=>panel.querySelector(s),status=t=>$('#ee-status').textContent=t;
-  const mapCanvas=$('#ee-worldmap-canvas'),mapCtx=mapCanvas.getContext('2d');
-  function drawWorldMap(){
-    if(!mapCtx)return;
-    const ctx=mapCtx,w=mapCanvas.width,h=mapCanvas.height,row=h/5;
-    ctx.clearRect(0,0,w,h);
-    const colors=['#72965c','#386b4c','#4b8990','#887c65','#a16e4e'];
-    const labels=['EMBERFIELD','WHISPERWOOD','MOONLIT CREEK','OLD GEAR RUINS','EMBER SUMMIT'];
-    ctx.fillStyle='#15252b';ctx.fillRect(0,0,w,h);
-    for(let i=0;i<5;i++){
-      const y=i*row;
-      ctx.fillStyle=colors[i];ctx.fillRect(8,y+4,w-16,row-8);
-      ctx.fillStyle='rgba(15,30,31,.18)';
-      for(let k=0;k<13;k++){const x=18+((k*47+i*29)%(w-36));ctx.beginPath();ctx.arc(x,y+10+((k*17)%22),3+(k%3)*2,0,Math.PI*2);ctx.fill();}
-      ctx.strokeStyle='rgba(255,230,177,.25)';ctx.lineWidth=2;ctx.setLineDash([5,7]);ctx.beginPath();ctx.moveTo(18,y+row*.67);ctx.bezierCurveTo(w*.28,y+row*.18,w*.65,y+row*.95,w-18,y+row*.34);ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle='#fff1d3';ctx.font='bold 20px Arial';ctx.textBaseline='middle';ctx.fillText(labels[i],20,y+row*.25);
-      ctx.fillStyle='rgba(255,245,218,.8)';ctx.font='15px Arial';
-      const marks=[['⌂','✿','♧'],['♧','♧','✦'],['≈','≈','✧'],['◆','▰','◆'],['▲','✦','▲']][i];
-      marks.forEach((mark,j)=>ctx.fillText(mark,w*(.28+j*.22),y+row*.7));
-      if(i<4){ctx.fillStyle='#f2d39a';ctx.beginPath();ctx.arc(w-10,y+row,6,0,Math.PI*2);ctx.fill();}
+  const mapCanvas=$('#ee-worldmap-canvas');
+  const mapRenderer=new THREE.WebGLRenderer({canvas:mapCanvas,antialias:true,alpha:true,powerPreference:'low-power'});
+  mapRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+  mapRenderer.outputColorSpace=THREE.SRGBColorSpace;
+  mapRenderer.toneMapping=THREE.ACESFilmicToneMapping;
+  mapRenderer.toneMappingExposure=1.15;
+  const mapScene=new THREE.Scene();mapScene.background=new THREE.Color(0x9bc9d8);mapScene.fog=new THREE.Fog(0x9bc9d8,24,48);
+  const mapCamera=new THREE.PerspectiveCamera(37,1,.1,100);let mapOrbit={x:13,y:12,z:17},mapDragging=null;
+  mapScene.add(new THREE.HemisphereLight(0xe8f8ff,0x63734b,2.1));
+  const mapSun=new THREE.DirectionalLight(0xffe4bd,2.7);mapSun.position.set(-8,16,10);mapSun.castShadow=true;mapScene.add(mapSun);
+  const mapFill=new THREE.DirectionalLight(0xb7d9ff,.75);mapFill.position.set(9,7,-10);mapScene.add(mapFill);
+  const diorama=new THREE.Group();mapScene.add(diorama);
+  const regionHits=[];
+  const mapMat=(color,rough=.88)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+  function mapMesh(geo,color,pos,scale=[1,1,1],parent=diorama,rough=.88){const o=new THREE.Mesh(geo,mapMat(color,rough));o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
+  // A warm wooden display plinth, like a handcrafted miniature world on a tabletop.
+  mapMesh(new THREE.BoxGeometry(18.6,.48,8.7),0x805235,[0,-.44,0]);
+  mapMesh(new THREE.BoxGeometry(18.25,.16,8.36),0xd49a59,[0,-.14,0]);
+  mapMesh(new THREE.BoxGeometry(17.95,.22,8.08),0x6c9b58,[0,.02,0]);
+  const areaCenters=[-7.15,-3.58,0,3.58,7.15];
+  const areaColors=[0x82ad62,0x477b51,0x55969a,0x9b8a70,0xa67b59];
+  const labels=['EMBERFIELD','WHISPERWOOD','MOONLIT CREEK','OLD GEAR RUINS','EMBER SUMMIT'];
+  function addTree(x,z,scale=1,shade=0){const g=new THREE.Group();g.position.set(x,.13,z);g.scale.setScalar(scale);diorama.add(g);mapMesh(new THREE.CylinderGeometry(.09,.15,.7,7),0x765039,[0,.35,0], [1,1,1],g);mapMesh(new THREE.IcosahedronGeometry(.52,1),[0x39794c,0x4c8950,0x609954][shade%3],[0,.9,0],[1.05,1.25,1.05],g);mapMesh(new THREE.IcosahedronGeometry(.37,1),0x75a95e,[.25,1.15,.06],[1,1.05,1],g);}
+  function addHouse(x,z,color=0xe5c994){const g=new THREE.Group();g.position.set(x,.16,z);diorama.add(g);mapMesh(new THREE.BoxGeometry(.8,.62,.68),color,[0,.36,0],[1,1,1],g);const roof=mapMesh(new THREE.ConeGeometry(.68,.5,4),0xb94331,[0,.91,0],[1,1,1],g);roof.rotation.y=Math.PI/4;mapMesh(new THREE.BoxGeometry(.16,.35,.035),0x694a35,[0,.18,-.35],[1,1,1],g);}
+  for(let a=0;a<5;a++){
+    const x=areaCenters[a];
+    const plate=mapMesh(new THREE.BoxGeometry(3.38,.26,7.55),areaColors[a],[x,.19,0]);
+    plate.userData.area=a;regionHits.push(plate);
+    // soft rolling mounds give every biome its own raised silhouette.
+    for(let h=0;h<3;h++)mapMesh(new THREE.SphereGeometry(1,16,10),areaColors[a],[x+(h-1)*.75,.22,-2.55+h*.32],[.85,.3,.85]);
+    if(a===0){
+      addHouse(x-.55,-.65,0xe8d5a6);addHouse(x+.55,.35,0xd9b77d);addHouse(x-.65,1.45,0xe9c58c);
+      for(let t=0;t<13;t++)addTree(x-1.35+(t%4)*.82,-3.05+Math.floor(t/4)*1.65,.55+(t%3)*.08,t);
+      mapMesh(new THREE.CylinderGeometry(.08,.12,.85,8),0x74513b,[x+.95,.63,-1.7]);
+    }else if(a===1){
+      for(let t=0;t<23;t++)addTree(x-1.25+(t%5)*.62,-3.05+Math.floor(t/5)*1.45,.75+(t%4)*.1,t);
+      mapMesh(new THREE.SphereGeometry(.55,16,12),0x5b8c58,[x,.65,0],[1.5,.75,1.15]);
+    }else if(a===2){
+      const river=mapMesh(new THREE.BoxGeometry(.72,.08,7.3),0x78c9d5,[x,.42,0],[1,1,1],diorama,.24);river.material.metalness=.12;
+      for(let t=0;t<13;t++){const z=-3+t*.5;addTree(x-1.15,z,.43+(t%3)*.08,t);addTree(x+1.15,z,.45+(t%2)*.1,t+1);}
+      mapMesh(new THREE.TorusGeometry(.55,.09,8,24),0xd9d0a4,[x,.6,-1.65],[1,1,1]);
+    }else if(a===3){
+      for(let t=0;t<5;t++){mapMesh(new THREE.BoxGeometry(.38,1.45-(t%2)*.25,.42),0x8e897b,[x-1.05+(t%3)*.85,.92,-1.8+Math.floor(t/3)*2.1]);}
+      mapMesh(new THREE.TorusGeometry(.85,.17,8,24),0xb7a17c,[x,.58,.25]);mapMesh(new THREE.BoxGeometry(2.2,.3,.5),0xaaa08a,[x,1.35,.25]);
+      for(let t=0;t<7;t++)addTree(x-1.3+(t%4)*.8,-3+t*.83,.45,t);
+    }else{
+      mapMesh(new THREE.ConeGeometry(2.05,3.3,7),0x88796d,[x,.95,.25]);
+      mapMesh(new THREE.ConeGeometry(1.2,2.1,7),0xa59683,[x-.8,1.05,-1.2]);
+      mapMesh(new THREE.CylinderGeometry(.16,.2,.9,8),0x6d4e39,[x,2.85,.25]);
+      mapMesh(new THREE.SphereGeometry(.28,16,12),0xffd16b,[x,3.38,.25],[1,1,1],diorama,.25);
+      for(let t=0;t<8;t++)addTree(x-1.35+(t%4)*.9,1.6+Math.floor(t/4)*.8,.48,t);
     }
-    const px=THREE.MathUtils.clamp((state.player.x+35)/70,0,1)*(w-36)+18;
-    const py=(state.area+(THREE.MathUtils.clamp((state.player.z+35)/70,0,1)))*row;
-    ctx.save();ctx.shadowColor='#fff';ctx.shadowBlur=16;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#e96e42';ctx.lineWidth=5;ctx.stroke();ctx.restore();
-    ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;ctx.strokeRect(7,state.area*row+3,w-14,row-6);
+    // Tiny signposts make the five editable regions easy to identify.
+    mapMesh(new THREE.BoxGeometry(1.05,.24,.1),0x6b4932,[x,.65,3.35]);
+    const sign=mapMesh(new THREE.BoxGeometry(.07,.8,.07),0x6b4932,[x,.43,3.35]);
   }
-  mapCanvas.addEventListener('click',e=>{
-    if(!editing)return;
-    const r=mapCanvas.getBoundingClientRect(),u=THREE.MathUtils.clamp((e.clientX-r.left)/r.width,0,1),v=THREE.MathUtils.clamp((e.clientY-r.top)/r.height,0,0.999999);
-    const area=Math.min(4,Math.floor(v*5)),localY=(v*5)-area;
-    state.area=area;state.interior=0;state.battle=null;
-    state.player.set(-35+u*70,0,-35+localY*70);state.player2.copy(state.player).add(new THREE.Vector3(1.3,0,.8));
-    rebuildWorld();$('#ee-area').textContent=AREAS[state.area].toUpperCase();hierarchy();drawWorldMap();
-    status('LOCATION SELECTED');
-  });
+  // Small winding trail connecting the five miniature biomes.
+  const path=mapMesh(new THREE.BoxGeometry(16.9,.045,.34),0xd9bd8c,[0,.36,2.65]);path.rotation.y=-.025;
+  mapMesh(new THREE.BoxGeometry(18.2,.12,.13),0xf0c17c,[0,-.19,4.34]);
+  function fitMap(){const r=mapCanvas.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);mapRenderer.setSize(w,h,false);mapCamera.aspect=w/h;mapCamera.updateProjectionMatrix();}
+  function updateMapCamera(){mapCamera.position.set(mapOrbit.x,mapOrbit.y,mapOrbit.z);mapCamera.lookAt(0,.55,0);}
+  fitMap();updateMapCamera();
+  const mapResize=new ResizeObserver(fitMap);mapResize.observe(mapCanvas);
+  const mapRay=new THREE.Raycaster(),mapPointer=new THREE.Vector2();
+  function mapPointerAt(e){const r=mapCanvas.getBoundingClientRect();mapPointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);mapRay.setFromCamera(mapPointer,mapCamera);return mapRay.intersectObjects(regionHits,false)[0];}
+  mapCanvas.addEventListener('pointerdown',e=>{if(!editing)return;mapDragging={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};mapCanvas.setPointerCapture(e.pointerId);});
+  mapCanvas.addEventListener('pointermove',e=>{if(!mapDragging||mapDragging.id!==e.pointerId)return;const dx=e.clientX-mapDragging.x,dy=e.clientY-mapDragging.y;if(Math.abs(dx)+Math.abs(dy)>3)mapDragging.moved=true;if(mapDragging.moved){mapOrbit.x-=dx*.045;mapOrbit.z+=dx*.045;mapOrbit.y=THREE.MathUtils.clamp(mapOrbit.y+dy*.035,7,24);updateMapCamera();}mapDragging.x=e.clientX;mapDragging.y=e.clientY;});
+  mapCanvas.addEventListener('pointerup',e=>{if(!mapDragging||mapDragging.id!==e.pointerId)return;const moved=mapDragging.moved;mapDragging=null;if(moved||!editing)return;const hit=mapPointerAt(e);if(!hit)return;const area=hit.object.userData.area;const r=mapCanvas.getBoundingClientRect(),u=THREE.MathUtils.clamp((e.clientX-r.left)/r.width,0,1);state.area=area;state.interior=0;state.battle=null;state.player.set(THREE.MathUtils.clamp((u-.5)*55,-30,30),0,0);state.player2.copy(state.player).add(new THREE.Vector3(1.3,0,.8));rebuildWorld();$('#ee-area').textContent=AREAS[area].toUpperCase();hierarchy();status('3D REGION SELECTED');});
+  mapCanvas.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaY>0?1.08:.92;mapOrbit.x*=k;mapOrbit.y=THREE.MathUtils.clamp(mapOrbit.y*k,7,28);mapOrbit.z*=k;updateMapCamera();},{passive:false});
+  function drawWorldMap(){if(!editing)return;mapRenderer.render(mapScene,mapCamera);}
 
   function snapshot(){return JSON.stringify(objects.map(o=>({id:o.id,name:o.name,kind:o.kind,area:o.area,x:o.group.position.x,y:o.group.position.y,z:o.group.position.z,rx:o.group.rotation.x,ry:o.group.rotation.y,rz:o.group.rotation.z,sx:o.group.scale.x,sy:o.group.scale.y,sz:o.group.scale.z})));}
   function save(){try{localStorage.setItem(KEY,snapshot());status('SAVED · LOCAL');}catch{status('SAVE FAILED');}}
@@ -2354,6 +2390,6 @@ function initEditor() {
   function up(e){if(drag&&drag.id===e.pointerId){drag=null;save();}}
   window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
   window.addEventListener('keydown',e=>{if(!editing)return;if(e.key==='Escape')setEditing(false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}if(e.key==='Delete')removeSelected();});
-  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';drawWorldMap();},250);
+  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';drawWorldMap();},40);
 }
 if(renderer)initEditor();
