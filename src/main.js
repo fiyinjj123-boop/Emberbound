@@ -97,7 +97,7 @@ const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, b
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
 } catch (error) {
   console.error(error);
   $('#welcome').classList.add('dismissed');
@@ -118,10 +118,10 @@ const desiredCamera = new THREE.Vector3();
 const lookTarget = new THREE.Vector3();
 
 if (renderer) {
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.2));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.autoUpdate = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -145,8 +145,8 @@ function setupScene() {
   scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x566748, 2.05));
   const sun = new THREE.DirectionalLight(0xffedcf, 3.0);
   sun.position.set(-8, 15, 8);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.castShadow = false;
+  sun.shadow.mapSize.set(256, 256);
   sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
   sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
   sun.shadow.bias = -0.0004;
@@ -171,7 +171,7 @@ function loadBiomeTextures() {
   const configure = (texture, color = false) => {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(1, 1);
-    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy());
     if (color) texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
   };
@@ -269,11 +269,6 @@ function makeAdventurer(tunicColor, hatColor, customization = trainerProfile) {
   const legLeft=new THREE.Group(),legRight=new THREE.Group();legLeft.position.set(-.15,.68,0);legRight.position.set(.15,.68,0);root.add(legLeft,legRight);
   function trouser(leg,side){stroke(leg,[[0,0,0],[side*.015,-.2,0],[0,-.38,0]],.095,material(pants));const knee=new THREE.Group();knee.position.y=-.37;leg.add(knee);stroke(knee,[[0,0,0],[0,-.16,-.005],[0,-.29,-.02]],.067,material(pants));const foot=new THREE.Group();foot.position.set(0,-.29,-.035);knee.add(foot);stroke(foot,[[0,0,0],[0,-.04,-.09],[0,-.045,-.16]],.075,material(0x302b32));return{knee,foot};}
   const lowerLeft=trouser(legLeft,-1),lowerRight=trouser(legRight,1);
-  if (typeof customization.customArt === 'string' && customization.customArt.startsWith('data:image/png;base64,') && customization.customArt.length < 180000) {
-    const artMaterial = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
-    new THREE.TextureLoader().load(customization.customArt, texture => { texture.colorSpace = THREE.SRGBColorSpace; artMaterial.map = texture; artMaterial.needsUpdate = true; });
-    const artPatch = new THREE.Mesh(new THREE.PlaneGeometry(.34,.42), artMaterial); artPatch.position.set(0,1.02,-.205); torso.add(artPatch); artPatch.name='custom-art-patch';
-  }
   return{root,torso,head,eyes,armLeft,armRight,elbowLeft,elbowRight,legLeft,legRight,kneeLeft:lowerLeft.knee,kneeRight:lowerRight.knee,footLeft:lowerLeft.foot,footRight:lowerRight.foot,animation:{crouch:0,landing:0,airborne:false,blinkOffset:Math.random()*5}};
 }
 function makeFizzit() {
@@ -443,7 +438,7 @@ function buildTree(x, z, scale = 1) {
 function buildWildGrass(x, z, seed) {
   const rng = seeded(seed);
   const tuftMat = mat(state.area === 2 ? 0x5caa80 : state.area === 3 ? 0x90975f : 0x6b9d51);
-  for (let i = 0; i < 44; i++) {
+  for (let i = 0; i < 16; i++) {
     const angle = rng() * Math.PI * 2, radius = Math.sqrt(rng()) * 5.2;
     const blade = mesh(new THREE.ConeGeometry(0.12 + rng() * 0.1, 0.42 + rng() * 0.3, 4), tuftMat, worldRoot,
       [x + Math.cos(angle) * radius, 0.2, z + Math.sin(angle) * radius], [1, 1, 1], false);
@@ -529,7 +524,7 @@ function buildTerrain() {
   }
   buildPortal();
   buildQuestMarker();
-  buildAmbientLanterns();
+  // Ambient particle lanterns disabled to reduce mobile GPU load.
 }
 
 function addGateSign(parent, headline, subtitle) {
@@ -1055,7 +1050,7 @@ function applyPeerPosition(message) {
   if (!message) return;
   if (message.appearance && typeof message.appearance === 'object') {
     const next = message.appearance;
-    const safe = { name: String(next.name || 'WAYFARER').slice(0,18), outfit: /^#[0-9a-f]{6}$/i.test(next.outfit) ? next.outfit : '#e26c45', skin: /^#[0-9a-f]{6}$/i.test(next.skin) ? next.skin : '#f1c49a', hair: ['swept','spiky','long'].includes(next.hair) ? next.hair : 'swept', gear: ['scarf','cape','pack'].includes(next.gear) ? next.gear : 'scarf', customArt: typeof next.customArt === 'string' && next.customArt.startsWith('data:image/png;base64,') && next.customArt.length < 180000 ? next.customArt : '' };
+    const safe = { name: String(next.name || 'WAYFARER').slice(0,18), outfit: /^#[0-9a-f]{6}$/i.test(next.outfit) ? next.outfit : '#e26c45', skin: /^#[0-9a-f]{6}$/i.test(next.skin) ? next.skin : '#f1c49a', hair: ['swept','spiky','long'].includes(next.hair) ? next.hair : 'swept', gear: ['scarf','cape','pack'].includes(next.gear) ? next.gear : 'scarf' };
     if (JSON.stringify(playerTwo.userData.appearance || {}) !== JSON.stringify(safe)) {
       const old = playerTwo.root; const pos = old.position.clone(); old.removeFromParent(); disposeGroup(old);
       playerTwo = makeAdventurer(0x438271, 0x39a99b, safe); playerTwo.root.position.copy(pos); playerTwo.userData.appearance = safe; actorRoot.add(playerTwo.root);
@@ -1090,7 +1085,7 @@ function makeRoomCode() {
 function getPlayerSnapshot() {
   return { x: state.player.x, z: state.player.z, yaw: playerOne.root.rotation.y, area: state.area,
     questStep: state.questStep, jump: state.jumpY[0], crouch: keyDown.has('shift') || touchState.crouch,
-    appearance: { name: trainerProfile.name, outfit: trainerProfile.outfit, skin: trainerProfile.skin, hair: trainerProfile.hair, gear: trainerProfile.gear, customArt: trainerProfile.customArt || '' } };
+    appearance: { name: trainerProfile.name, outfit: trainerProfile.outfit, skin: trainerProfile.skin, hair: trainerProfile.hair, gear: trainerProfile.gear } };
 }
 function resetOnlineSession() {
   clearTimeout(onlineSession.joinTimeout);
@@ -1683,5 +1678,5 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('resize', () => {
   if (!renderer) return;
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.2)); renderer.setSize(innerWidth, innerHeight);
 });
