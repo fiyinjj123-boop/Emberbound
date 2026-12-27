@@ -1487,7 +1487,7 @@ $('#sound-toggle').addEventListener('click', () => {
 });
 $('#help-button').addEventListener('click', () => { $('#help-popover').hidden = !$('#help-popover').hidden; });
 $('#close-help').addEventListener('click', () => { $('#help-popover').hidden = true; });
-for (const id of ['skin-choice','hair-choice','gear-choice','fabric-choice']) $('#'+id).addEventListener('change', refreshTrainerPreview);
+for (const id of ['skin-choice','hair-choice','gear-choice','fabric-choice']) $('#'+id)?.addEventListener('change', refreshTrainerPreview);
 document.querySelectorAll('.outfit-swatch').forEach(button => button.addEventListener('click', () => {
   document.querySelectorAll('.outfit-swatch').forEach(swatch => swatch.classList.toggle('selected', swatch === button));
   refreshTrainerPreview();
