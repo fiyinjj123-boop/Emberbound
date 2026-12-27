@@ -1621,54 +1621,58 @@ function releaseStick() {
   knob.style.transform = 'translate(0, 0)';
 }
 
-// Listen at document level in capture phase: mobile browsers can retarget
-// pointer events when a touch begins on a child or another overlay.
-function pointInsideStick(x, y) {
-  const rect = stick.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0 &&
-    x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
-}
-document.addEventListener('pointerdown', event => {
+// Capture the joystick gesture on the joystick itself. Pointer capture keeps
+// movement events flowing even when the finger leaves the circular pad.
+function beginStick(event) {
   if (activeStickPointer !== null || state.battle || !state.started) return;
-  if (!stick.contains(event.target) && !pointInsideStick(event.clientX, event.clientY)) return;
   event.preventDefault();
   event.stopPropagation();
   activeStickPointer = event.pointerId;
+  try { stick.setPointerCapture(event.pointerId); } catch {}
   setStickFromPoint(event.clientX, event.clientY);
-}, { capture: true, passive: false });
-document.addEventListener('pointermove', event => {
+}
+function moveStick(event) {
   if (event.pointerId !== activeStickPointer) return;
   event.preventDefault();
   setStickFromPoint(event.clientX, event.clientY);
-}, { capture: true, passive: false });
-function endStickPointer(event) {
-  if (event.pointerId === activeStickPointer) releaseStick();
 }
-document.addEventListener('pointerup', endStickPointer, true);
-document.addEventListener('pointercancel', endStickPointer, true);
+function endStick(event) {
+  if (event.pointerId !== activeStickPointer) return;
+  releaseStick();
+}
+stick.addEventListener('pointerdown', beginStick, { passive: false });
+stick.addEventListener('pointermove', moveStick, { passive: false });
+stick.addEventListener('pointerup', endStick);
+stick.addEventListener('pointercancel', endStick);
+stick.addEventListener('lostpointercapture', endStick);
 
-// Touch-event fallback for browsers/webviews with unreliable Pointer Events.
-document.addEventListener('touchstart', event => {
-  if (activeStickPointer !== null || state.battle || !state.started) return;
-  const touch = [...event.changedTouches].find(t => pointInsideStick(t.clientX, t.clientY));
+// Fallback for older Android WebViews that do not dispatch Pointer Events.
+let activeTouchId = null;
+stick.addEventListener('touchstart', event => {
+  if (activeTouchId !== null || activeStickPointer !== null || state.battle || !state.started) return;
+  const touch = event.changedTouches[0];
   if (!touch) return;
   event.preventDefault();
+  activeTouchId = touch.identifier;
   activeStickPointer = -touch.identifier - 1;
   setStickFromPoint(touch.clientX, touch.clientY);
-}, { capture: true, passive: false });
-document.addEventListener('touchmove', event => {
-  if (activeStickPointer === null || activeStickPointer >= 0) return;
-  const touch = [...event.changedTouches].find(t => -t.identifier - 1 === activeStickPointer);
+}, { passive: false });
+stick.addEventListener('touchmove', event => {
+  if (activeTouchId === null) return;
+  const touch = [...event.changedTouches].find(t => t.identifier === activeTouchId);
   if (!touch) return;
   event.preventDefault();
   setStickFromPoint(touch.clientX, touch.clientY);
-}, { capture: true, passive: false });
+}, { passive: false });
 function endStickTouch(event) {
-  if (activeStickPointer === null || activeStickPointer >= 0) return;
-  if ([...event.changedTouches].some(t => -t.identifier - 1 === activeStickPointer)) releaseStick();
+  if (activeTouchId === null) return;
+  if ([...event.changedTouches].some(t => t.identifier === activeTouchId)) {
+    activeTouchId = null;
+    releaseStick();
+  }
 }
-document.addEventListener('touchend', endStickTouch, true);
-document.addEventListener('touchcancel', endStickTouch, true);
+stick.addEventListener('touchend', endStickTouch);
+stick.addEventListener('touchcancel', endStickTouch);
 window.addEventListener('blur', releaseStick);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
