@@ -1855,49 +1855,117 @@ function chirp(frequency, duration) {
 
 
 let introPlaying = false;
+let introAudioContext = null;
+let introAudioUnlocked = false;
+function unlockIntroAudio() {
+  if (introAudioUnlocked) return;
+  introAudioUnlocked = true;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    introAudioContext = new AudioContextClass();
+    if (introAudioContext.state === 'suspended') introAudioContext.resume();
+  } catch { introAudioContext = null; }
+}
+function introChime(frequency = 660, delay = 0) {
+  if (!introAudioContext || introAudioContext.state !== 'running') return;
+  const ctx = introAudioContext, now = ctx.currentTime + delay;
+  const osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(frequency, now);
+  osc.frequency.exponentialRampToValueAtTime(frequency * 1.5, now + .42);
+  filter.type = 'lowpass'; filter.frequency.value = 2600;
+  gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(.055, now + .035);
+  gain.gain.exponentialRampToValueAtTime(.0001, now + .72);
+  osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+  osc.start(now); osc.stop(now + .75);
+}
+function startIntroEmbers(canvas, durationMs) {
+  if (!canvas) return () => {};
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) return () => {};
+  let width = 0, height = 0, raf = 0, running = true;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const particles = Array.from({ length: 48 }, (_, i) => ({
+    x: Math.random(), y: Math.random(), size: .7 + Math.random() * 2.1,
+    speed: .12 + Math.random() * .42, drift: (Math.random() - .5) * .16,
+    phase: Math.random() * Math.PI * 2, life: Math.random()
+  }));
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    width = rect.width; height = rect.height;
+    canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize(); window.addEventListener('resize', resize, { passive: true });
+  const draw = (time) => {
+    if (!running) return;
+    ctx.clearRect(0, 0, width, height);
+    for (const p of particles) {
+      p.y -= p.speed * .0025;
+      p.x += p.drift * .001 + Math.sin(time * .0007 + p.phase) * .00025;
+      if (p.y < -.04) { p.y = 1.04; p.x = Math.random(); }
+      if (p.x < -.03) p.x = 1.03; if (p.x > 1.03) p.x = -.03;
+      const alpha = .25 + (Math.sin(time * .003 + p.phase) + 1) * .25;
+      ctx.beginPath(); ctx.fillStyle = `rgba(255,${135 + Math.floor(p.life * 85)},${55 + Math.floor(p.life * 55)},${alpha})`;
+      ctx.shadowBlur = 10; ctx.shadowColor = '#ff9a43';
+      ctx.arc(p.x * width, p.y * height, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    raf = requestAnimationFrame(draw);
+  };
+  raf = requestAnimationFrame(draw);
+  return () => { running = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); ctx.clearRect(0,0,width,height); };
+}
 function playOpeningCutscene(onComplete) {
   const panel = $('#intro-cutscene');
   if (!panel || introPlaying) return;
   introPlaying = true;
   panel.hidden = false;
   panel.classList.remove('is-ending', 'beat-0', 'beat-1', 'beat-2', 'beat-3');
-  panel.classList.add('beat-0');
   const line = $('#intro-line'), subline = $('#intro-subline'), fill = $('#intro-progress-fill');
+  const canvas = $('#intro-embers');
+  const duration = 16000;
   const scenes = [
-    [0, 'Beyond the last familiar road…', 'A quiet world waits beneath an ancient light.'],
-    [4500, 'The beacon is fading.', 'Across Astra, the old light is disappearing.'],
-    [9000, 'But one little spark remains.', 'A new bond may be strong enough to wake it.'],
-    [13500, 'Your story starts now.', 'Find your partner. Explore Astra. Bring the light home.']
+    { at: 0, title: 'Beyond the last familiar road…', copy: 'A quiet world waits beneath an ancient light.', scene: 0, chime: 520 },
+    { at: 3500, title: 'Five paths. One living region.', copy: 'From Emberfield, through the whispers of Astra…', scene: 1, chime: 660 },
+    { at: 10800, title: 'Every shadow has a story.', copy: 'A spark named Fizzit. A quick little thief called Nipkit.', scene: 2, chime: 780 },
+    { at: 13700, title: 'Your story starts now.', copy: 'Find your partner. Explore Astra. Bring the light home.', scene: 3, chime: 990 }
   ];
+  let finished = false, currentScene = -1, raf = 0;
   const startedAt = performance.now();
-  let finished = false;
+  const stopParticles = startIntroEmbers(canvas, duration);
+  const applyScene = (scene, index) => {
+    currentScene = index;
+    panel.dataset.scene = String(scene.scene);
+    line.textContent = scene.title; subline.textContent = scene.copy;
+    line.animate([{opacity:0,transform:'translateY(16px) scale(.97)',filter:'blur(7px)'},{opacity:1,transform:'translateY(0) scale(1)',filter:'blur(0)'}],{duration:800,easing:'cubic-bezier(.2,.75,.2,1)'});
+    subline.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:950,delay:100,fill:'both'});
+    introChime(scene.chime);
+  };
   const finish = () => {
     if (finished) return;
-    finished = true;
-    clearInterval(ticker);
+    finished = true; cancelAnimationFrame(raf); stopParticles();
     panel.classList.add('is-ending');
     window.setTimeout(() => {
-      panel.hidden = true;
-      panel.classList.remove('is-ending');
-      introPlaying = false;
-      onComplete();
-    }, 650);
+      panel.hidden = true; panel.classList.remove('is-ending');
+      delete panel.dataset.scene; introPlaying = false;
+      onComplete?.();
+    }, 700);
+  };
+  const frame = (now) => {
+    if (finished) return;
+    const elapsed = now - startedAt;
+    let index = 0;
+    for (let i = scenes.length - 1; i >= 0; i--) { if (elapsed >= scenes[i].at) { index = i; break; } }
+    if (index !== currentScene) applyScene(scenes[index], index);
+    if (fill) fill.style.width = Math.min(100, elapsed / duration * 100) + '%';
+    if (elapsed >= duration) { finish(); return; }
+    raf = requestAnimationFrame(frame);
   };
   $('#intro-skip').onclick = finish;
-  const ticker = window.setInterval(() => {
-    const elapsed = performance.now() - startedAt;
-    const scene = [...scenes].reverse().find(item => elapsed >= item[0]) || scenes[0];
-    line.textContent = scene[1];
-    subline.textContent = scene[2];
-    const beatIndex = scenes.indexOf(scene);
-    panel.classList.remove('beat-0', 'beat-1', 'beat-2', 'beat-3');
-    panel.classList.add('beat-' + beatIndex);
-    line.animate([{ opacity: 0, transform: 'translateY(18px) scale(.96)', filter: 'blur(8px)' }, { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0)' }], { duration: 850, easing: 'cubic-bezier(.2,.75,.2,1)' });
-    subline.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 1000, delay: 120, fill: 'both' });
-    fill.style.width = Math.min(100, elapsed / 18000 * 100) + '%';
-    if (elapsed >= 18000) finish();
-  }, 80);
+  raf = requestAnimationFrame(frame);
 }
+document.addEventListener('pointerdown', unlockIntroAudio, { once: true, passive: true });
+document.addEventListener('keydown', unlockIntroAudio, { once: true });
 $('#singleplayer-button').addEventListener('click', startGame);
 $('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
