@@ -85,3 +85,8 @@
   pointer-events: none;
   will-change: transform;
 }
+
+/* Keep the touch joystick as a real hit target above the rendered scene. */
+.touch-device #mobile-controls{pointer-events:none!important;z-index:30!important}
+.touch-device #virtual-stick{pointer-events:auto!important;touch-action:none!important;position:relative;z-index:31}
+.touch-device #stick-knob{pointer-events:none!important}
