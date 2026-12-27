@@ -170,3 +170,76 @@
 @keyframes intro-beacon-flicker{0%,100%{opacity:1}50%{opacity:.18}}
 @keyframes intro-copy-arrive{0%{opacity:0;transform:translate(-50%,25px) scale(.92);filter:blur(8px)}100%{opacity:1;transform:translate(-50%,0) scale(1);filter:blur(0)}}
 @media(prefers-reduced-motion:reduce){.intro-cutscene *,.intro-cutscene:before,.intro-cutscene:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* ASTRA STORY SEQUENCE — lightweight DOM silhouettes + one tiny particle canvas */
+.intro-cutscene{background:#080d18;touch-action:manipulation}
+.intro-embers{position:absolute;z-index:9;inset:0;width:100%;height:100%;pointer-events:none}
+.intro-emblem{position:absolute;z-index:6;left:50%;top:43%;display:flex;flex-direction:column;align-items:center;gap:5px;transform:translate(-50%,-50%) scale(.55);opacity:0;color:#ffe6ae;text-align:center;text-shadow:0 0 18px #ff9d42,0 0 55px #ff741f;pointer-events:none}
+.intro-emblem span{display:grid;place-items:center;width:clamp(66px,10vw,112px);height:clamp(66px,10vw,112px);border:2px solid #ffd58c;border-radius:32% 50% 32% 50%;font-size:clamp(36px,6vw,68px);box-shadow:0 0 20px #ff9a3c, inset 0 0 20px #ff9a3c66;rotate:45deg;animation:emblem-turn 12s linear infinite}
+.intro-emblem b{font:800 clamp(14px,2vw,22px) 'DM Mono',monospace;letter-spacing:.34em}
+.intro-emblem i{font:9px 'DM Mono',monospace;letter-spacing:.38em;font-style:normal;color:#ffc78a}
+.intro-panorama{position:absolute;z-index:3;inset:0;display:flex;width:500%;height:100%;transform:translateX(0);will-change:transform}
+.intro-land{position:relative;flex:0 0 20%;height:100%;overflow:hidden}
+.land-label{position:absolute;z-index:5;left:10%;top:67%;font:700 9px 'DM Mono',monospace;letter-spacing:.28em;color:#f9d6a3;text-shadow:0 2px 8px #07111b;opacity:0;transform:translateY(10px)}
+.intro-emberfield{background:linear-gradient(180deg,#1b2941 0%,#76516a 55%,#d88d62 100%)}
+.intro-emberfield:before{content:"";position:absolute;left:-5%;right:-5%;bottom:0;height:42%;background:linear-gradient(160deg,#8b7352,#273b35);clip-path:polygon(0 55%,18% 35%,32% 60%,49% 28%,63% 52%,79% 32%,100% 58%,100% 100%,0 100%)}
+.intro-emberfield .cottage{position:absolute;bottom:28%;left:28%;width:80px;height:70px;background:#493d3b;clip-path:polygon(0 35%,50% 0,100% 35%,100% 100%,0 100%);filter:drop-shadow(0 0 8px #ffad64)}
+.intro-emberfield .cottage:after{content:"";position:absolute;left:42%;bottom:0;width:18px;height:31px;background:#e6a66c}
+.intro-emberfield .cottage.small{left:55%;bottom:25%;transform:scale(.65)}
+.intro-emberfield .field-lantern{position:absolute;bottom:27%;left:73%;width:5px;height:62px;background:#ffd18a;box-shadow:0 0 22px 8px #ff9d48}
+.intro-whisperwood{background:linear-gradient(180deg,#111e31 0%,#1d3440 58%,#162a2d 100%)}
+.intro-whisperwood:before{content:"";position:absolute;inset:18% -5% 0;background:linear-gradient(180deg,#253d43,#0b2027);clip-path:polygon(0 65%,12% 25%,23% 68%,36% 10%,48% 68%,62% 17%,74% 64%,88% 12%,100% 60%,100% 100%,0 100%)}
+.intro-whisperwood .tree{position:absolute;bottom:18%;width:0;height:0;border-left:clamp(38px,6vw,78px) solid transparent;border-right:clamp(38px,6vw,78px) solid transparent;border-bottom:clamp(150px,30vh,280px) solid #0b211f;filter:drop-shadow(0 0 8px #4b8b77aa)}
+.intro-whisperwood .t1{left:10%}.intro-whisperwood .t2{left:43%;transform:scale(1.25)}.intro-whisperwood .t3{left:72%;transform:scale(.82)}
+.intro-whisperwood .mist{position:absolute;left:-10%;right:-10%;bottom:18%;height:26%;background:linear-gradient(90deg,transparent,#9ab9a044,transparent);filter:blur(18px);animation:mist-slide 8s ease-in-out infinite alternate}
+.intro-mooncreek{background:linear-gradient(180deg,#17233d,#243c55 58%,#102d38)}
+.intro-mooncreek .creek{position:absolute;left:-8%;right:-8%;bottom:-7%;height:48%;background:linear-gradient(160deg,#9bc7d455,#315b72,#102b3c);clip-path:polygon(0 30%,24% 12%,42% 45%,59% 20%,78% 48%,100% 22%,100% 100%,0 100%);filter:drop-shadow(0 0 22px #a4dcff66);animation:creek-flow 5s ease-in-out infinite alternate}
+.intro-mooncreek .shrine{position:absolute;left:58%;bottom:35%;width:95px;height:92px;border:5px solid #8c9e9e;border-bottom:0;border-radius:48% 48% 0 0;box-shadow:0 0 24px #8bd5ff77}
+.intro-mooncreek .moon-reflection{position:absolute;left:20%;top:23%;width:100px;height:150px;background:#d6edff33;filter:blur(24px);transform:rotate(20deg)}
+.intro-ruins{background:linear-gradient(180deg,#1c2639,#4a454b 62%,#252a2d)}
+.intro-ruins:before{content:"";position:absolute;left:5%;right:5%;bottom:18%;height:47%;background:#33343a;clip-path:polygon(0 100%,0 32%,18% 32%,18% 0,28% 0,28% 44%,44% 44%,44% 18%,54% 18%,54% 100%,67% 100%,67% 36%,80% 36%,80% 8%,91% 8%,91% 100%)}
+.intro-ruins .gear{position:absolute;z-index:2;color:#e5a96d;text-shadow:0 0 16px #ffb05b;font-size:65px;animation:gear-turn 14s linear infinite}
+.intro-ruins .g1{left:25%;top:37%}.intro-ruins .g2{left:64%;top:48%;font-size:43px;animation-direction:reverse}
+.intro-summit{background:linear-gradient(180deg,#101a32,#39465a 58%,#1c2834)}
+.intro-summit:before{content:"";position:absolute;left:-5%;right:-5%;bottom:10%;height:68%;background:linear-gradient(150deg,#66717a,#182b35);clip-path:polygon(0 100%,16% 42%,31% 70%,50% 0,68% 66%,82% 30%,100% 100%)}
+.intro-summit .summit-beacon{position:absolute;z-index:2;left:50%;bottom:34%;width:7px;height:42%;background:#fff2c4;box-shadow:0 0 22px 8px #ffbc65,0 0 100px 28px #ff7e2f;animation:summit-pulse 1.8s ease-in-out infinite}
+.intro-summit .summit-ray{position:absolute;z-index:1;left:50%;bottom:20%;width:70%;height:75%;transform:translateX(-50%);background:linear-gradient(0deg,#ffbb5d55,transparent);clip-path:polygon(48% 100%,52% 100%,100% 0,0 0)}
+.intro-creatures{position:absolute;z-index:6;inset:0;pointer-events:none}
+.tease-creature{position:absolute;bottom:20%;width:70px;height:76px;opacity:0;filter:drop-shadow(0 0 16px #ffb35b);transition:opacity .5s,transform .8s}
+.tease-creature b{position:absolute;left:12px;right:12px;bottom:0;height:48px;border-radius:48% 48% 38% 38%;background:#111923;box-shadow:inset 0 0 12px #ff9e4a55}
+.tease-creature b:before,.tease-creature b:after{content:"";position:absolute;top:15px;width:7px;height:7px;border-radius:50%;background:#ffd879;box-shadow:0 0 12px 4px #ff9e4a}
+.tease-creature b:before{left:12px}.tease-creature b:after{right:12px}
+.tease-creature span{position:absolute;top:82px;left:50%;transform:translateX(-50%);font:700 8px 'DM Mono',monospace;letter-spacing:.2em;color:#ffdaa2}
+.tease-creature.fizzit{left:27%;transform:translateY(18px) scale(.85)}
+.tease-creature .flame-tail{position:absolute;z-index:2;left:0;top:14px;width:30px;height:34px;background:radial-gradient(ellipse at 50% 75%,#fff5a8 0 15%,#ff9b3d 45%,#d84920 70%,transparent 72%);border-radius:50% 50% 50% 0;rotate:-35deg;filter:drop-shadow(0 0 10px #ff7d2b);animation:tail-flicker .7s ease-in-out infinite alternate}
+.tease-creature.nipkit{right:25%;transform:translateY(18px) scale(.85);filter:drop-shadow(0 0 14px #7f83d8)}
+.tease-creature.nipkit .ear{position:absolute;z-index:2;left:15px;top:0;width:22px;height:34px;background:#101321;clip-path:polygon(50% 0,100% 100%,0 80%)}
+.tease-creature.nipkit .ear.second{left:auto;right:15px;transform:scaleX(-1)}
+.tease-creature.nipkit b:before,.tease-creature.nipkit b:after{background:#b7a5ff;box-shadow:0 0 12px 4px #8275ff}
+.intro-flare{position:absolute;z-index:8;inset:0;background:#fff0c9;opacity:0;pointer-events:none}
+.intro-cutscene[data-scene="0"] .intro-emblem{animation:emblem-ignite 3.5s cubic-bezier(.2,.75,.2,1) both}
+.intro-cutscene[data-scene="0"] .intro-panorama{opacity:.12;filter:brightness(.3)}
+.intro-cutscene[data-scene="1"] .intro-panorama{opacity:1;filter:brightness(1);animation:astra-pan 8.5s cubic-bezier(.65,0,.25,1) both}
+.intro-cutscene[data-scene="1"] .intro-land .land-label{animation:label-rise .8s ease both}
+.intro-cutscene[data-scene="2"] .intro-panorama{transform:translateX(-60%);filter:brightness(.68)}
+.intro-cutscene[data-scene="2"] .intro-creatures .fizzit{opacity:1;transform:translateY(0) scale(1)}
+.intro-cutscene[data-scene="2"] .intro-creatures .nipkit{opacity:1;transform:translateY(0) scale(1)}
+.intro-cutscene[data-scene="2"] .intro-creatures .tease-creature{animation:creature-breathe 2.4s ease-in-out infinite alternate}
+.intro-cutscene[data-scene="3"] .intro-panorama{transform:translateX(-80%);filter:brightness(1.2)}
+.intro-cutscene[data-scene="3"] .intro-flare{animation:final-flare 1.2s ease-out both}
+.intro-cutscene[data-scene="3"] .intro-emblem{opacity:.3;transform:translate(-50%,-50%) scale(.35)}
+.intro-cutscene[data-scene="3"] .intro-copy{animation:intro-copy-arrive .8s ease-out both}
+@keyframes emblem-turn{to{rotate:405deg}}
+@keyframes emblem-ignite{0%{opacity:0;transform:translate(-50%,-50%) scale(.3);filter:blur(15px)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.12);filter:blur(0)}45%{transform:translate(-50%,-50%) scale(1)}100%{opacity:.0;transform:translate(-50%,-75%) scale(.7)}}
+@keyframes astra-pan{0%{transform:translateX(0)}100%{transform:translateX(-80%)}}
+@keyframes label-rise{to{opacity:1;transform:translateY(0)}}
+@keyframes mist-slide{to{transform:translateX(8%) scale(1.1);opacity:.65}}
+@keyframes creek-flow{to{transform:translateX(3%) translateY(-5%);filter:brightness(1.3)}}
+@keyframes gear-turn{to{rotate:360deg}}
+@keyframes summit-pulse{50%{filter:brightness(1.7);box-shadow:0 0 40px 18px #ffbc65,0 0 140px 50px #ff7e2f}}
+@keyframes creature-breathe{to{translate:0 -7px}}
+@keyframes tail-flicker{to{scale:1.14 .9;rotate:-25deg}}
+@keyframes final-flare{0%{opacity:0}25%{opacity:.9}100%{opacity:0}}
+@media(max-width:640px){.intro-emblem{top:40%}.intro-copy{top:12%;width:90vw}.intro-copy h2{font-size:clamp(24px,7vw,36px)}.intro-panorama{width:500%;}.intro-land{overflow:hidden}.tease-creature{scale:.8}.intro-skip{bottom:16px;right:14px}.intro-brand{bottom:20px;left:14px}.intro-land .land-label{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.intro-panorama,.intro-emblem,.intro-creatures *,.intro-land *,.intro-embers{animation:none!important;transition:none!important}}
