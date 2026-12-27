@@ -526,42 +526,54 @@ function animateCreature(creature, now, delta, battle = false) {
   if (creature.root.userData.coreRing) creature.root.userData.coreRing.rotation.z = Math.sin(phase * 0.8) * 0.12;
 }
 
-function buildHouse(x, z, wallColor, roofColor, isShop) {
-  const house = new THREE.Group(); house.position.set(x, 0, z); worldRoot.add(house);
-  box(house, [0, 0.82, 0], [2.35, 1.64, 1.95], wallColor);
-  const roof = mesh(new THREE.ConeGeometry(1.66, 1.18, 4), mat(roofColor), house, [0, 2.05, 0]); roof.rotation.y = Math.PI / 4;
-  box(house, [0, 0.42, -0.99], [0.47, 0.82, 0.09], 0x704532);
-  box(house, [-0.76, 1.1, -1.0], [0.42, 0.43, 0.06], 0x78bdd0, { material: { emissive: 0x17323b, roughness: 0.4 } });
-  box(house, [0.76, 1.1, -1.0], [0.42, 0.43, 0.06], 0x78bdd0, { material: { emissive: 0x17323b, roughness: 0.4 } });
-  if (isShop) {
-    box(house, [0, 2.55, -1.03], [1.72, 0.38, 0.15], 0xffcd6d);
-    box(house, [0, 2.25, -1.06], [1.86, 0.19, 0.15], 0x914338);
-    for (let n = -1; n <= 1; n++) box(house, [n * 0.35, 2.25, -1.16], [0.12, 0.2, 0.02], 0xf6d495, { castShadow: false });
-  } else box(house, [0, 2.12, -1.03], [1.25, 0.13, 0.09], 0xe9dac0);
-  // A small lantern makes both doors easy to find at dusk.
-  sphere(house, [1.12, 1.47, -1.04], [0.1, 0.14, 0.08], 0xffb94f, { emissive: 0xff8e31, emissiveIntensity: 0.7 });
+function buildHouse(x,z,wallColor,roofColor,isShop) {
+  const h=new THREE.Group();h.position.set(x,0,z);worldRoot.add(h);
+  const wood=mat(0x684632,0.88),glass=mat(0x82c9d7,0.28,{metalness:0.08,emissive:0x17323b,emissiveIntensity:0.16});
+  box(h,[0,0.18,0],[2.62,0.38,2.22],0x82776a);
+  box(h,[0,0.98,0],[2.38,1.48,2.02],wallColor);
+  for(const side of [-1,1])box(h,[side*1.04,1,-1.025],[0.09,1.42,0.07],0xc8b99c);
+  const ra=box(h,[-0.59,2.03,0],[1.52,0.16,2.38],roofColor);ra.rotation.z=-0.48;
+  const rb=box(h,[0.59,2.03,0],[1.52,0.16,2.38],roofColor);rb.rotation.z=0.48;
+  box(h,[0,2.39,0],[0.18,0.18,2.45],0x493b35);
+  box(h,[0,0.62,-1.04],[0.52,0.98,0.11],0x704532);
+  for(const wx of [-0.76,0.76]){
+    box(h,[wx,1.18,-1.055],[0.48,0.53,0.075],0x684632);
+    box(h,[wx,1.18,-1.101],[0.37,0.42,0.025],glass);
+    box(h,[wx,1.18,-1.12],[0.035,0.48,0.025],0xf1dfbd);
+    box(h,[wx,1.18,-1.12],[0.42,0.035,0.025],0xf1dfbd);
+  }
+  if(isShop){box(h,[0,2.55,-1.08],[1.78,0.34,0.16],0xffcd6d);box(h,[0,2.31,-1.12],[1.9,0.16,0.17],0x914338);for(let n=-2;n<=2;n++)box(h,[n*0.29,2.31,-1.22],[0.11,0.17,0.025],0xf6d495);}
+  else box(h,[0,2.24,-1.08],[1.3,0.12,0.1],0xe9dac0);
+  box(h,[0,0.16,-1.35],[0.92,0.22,0.48],0x9a8b79);
+  for(const side of [-1,1]){mesh(new THREE.CylinderGeometry(0.12,0.16,0.22,10),mat(0x9a6048),h,[side*1.02,0.3,-1.35]);sphere(h,[side*1.02,0.55,-1.35],[0.2,0.22,0.2],0x659b58);sphere(h,[side*1.08,0.66,-1.32],[0.09,0.1,0.09],0xe6a66c);}
+  sphere(h,[1.15,1.47,-1.1],[0.1,0.14,0.08],0xffb94f,{emissive:0xff8e31,emissiveIntensity:0.8});
 }
-
 function buildTree(x, z, scale = 1) {
   const tree = new THREE.Group(); tree.position.set(x, 0, z); tree.scale.setScalar(scale); worldRoot.add(tree);
-  const trunk = box(tree, [0, 0.55, 0], [0.24, 1.1, 0.24], 0x75503a);
-  cone(tree, [0, 1.22, 0], 0.82, 1.45, 0x398355, 7);
-  cone(tree, [0.05, 1.95, 0.01], 0.56, 1.2, 0x69a86a, 7);
+  const bark = mat(0x684832, 0.98), barkLight = mat(0x8b6241, 0.96);
+  const dark = mat(state.area === 1 ? 0x244f3d : 0x356447, 0.96);
+  const mid = mat(state.area === 1 ? 0x347653 : 0x4f8954, 0.94);
+  const light = mat(state.area === 1 ? 0x57945d : 0x78a95d, 0.92);
+  mesh(new THREE.CylinderGeometry(0.16, 0.25, 1.55, 9), bark, tree, [0,0.78,0]);
+  for (const side of [-1,1]) { const branch=mesh(new THREE.CylinderGeometry(0.05,0.1,0.85,7),barkLight,tree,[side*0.28,1.42,0]); branch.rotation.z=side*-0.72; }
+  for (const [p,sc,m] of [
+    [[0,1.83,0],[0.72,0.65,0.68],dark],[[-0.42,1.76,0.03],[0.52,0.48,0.55],mid],
+    [[0.42,1.82,0.02],[0.55,0.5,0.56],mid],[[0,2.28,0.02],[0.55,0.56,0.55],light],
+    [[-0.18,2.1,-0.36],[0.38,0.36,0.36],mid],[[0.3,2.06,0.34],[0.4,0.38,0.4],light]
+  ]) sphere(tree,p,sc,m,{roughness:0.96});
+  for(let i=0;i<4;i++){const a=i*Math.PI/2,r=mesh(new THREE.CylinderGeometry(0.03,0.11,0.45,6),bark,tree,[Math.cos(a)*0.2,0.12,Math.sin(a)*0.2]);r.rotation.z=Math.cos(a)*0.8;r.rotation.x=Math.sin(a)*0.8;}
   return tree;
 }
-
 function buildWildGrass(x, z, seed) {
-  const rng = seeded(seed);
-  const tuftMat = mat(state.area === 2 ? 0x5caa80 : state.area === 3 ? 0x90975f : 0x6b9d51);
-  for (let i = 0; i < 16; i++) {
-    const angle = rng() * Math.PI * 2, radius = Math.sqrt(rng()) * 5.2;
-    const blade = mesh(new THREE.ConeGeometry(0.12 + rng() * 0.1, 0.42 + rng() * 0.3, 4), tuftMat, worldRoot,
-      [x + Math.cos(angle) * radius, 0.2, z + Math.sin(angle) * radius], [1, 1, 1], false);
-    blade.rotation.z = (rng() - 0.5) * 0.5;
-    blade.rotation.x = (rng() - 0.5) * 0.5;
+  const rng=seeded(seed), greens=[0x477a43,0x63964b,0x7da653,0x3d704b].map(c=>mat(c,0.98));
+  const flowers=[0xf1d17b,0xe9a5a0,0xe8e6cf];
+  for(let i=0;i<34;i++){
+    const a=rng()*Math.PI*2,r=Math.sqrt(rng())*5.4,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,h=0.28+rng()*0.38;
+    const blade=mesh(new THREE.ConeGeometry(0.075+rng()*0.055,h,5),greens[i%4],worldRoot,[px,h*0.46,pz],[1,1,1],false);
+    blade.rotation.z=(rng()-0.5)*0.62;blade.rotation.x=(rng()-0.5)*0.62;
+    if(i%8===0)sphere(worldRoot,[px,h*0.86,pz],[0.075,0.055,0.075],flowers[Math.floor(rng()*3)]);
   }
 }
-
 function buildWorldFloor() {
   const floorColor = state.interior ? (state.interior === 1 ? 0xa37c58 : 0x8f765e) : GROUND[state.area];
   const floorMaterial = mat(floorColor);
@@ -599,49 +611,29 @@ function buildInterior() {
 
 function buildTerrain() {
   buildWorldFloor();
-  // Each biome is a broad, traversable region with a winding trail to the next one.
-  for (let i = 0; i < 76; i++) {
-    const t = i / 75;
-    const z = 35 - t * 70;
-    const x = Math.sin(t * Math.PI * 2.2) * 3.2;
-    box(worldRoot, [x, -0.105, z], [3.4, 0.04, 1.15], 0xd2bc91, { castShadow: false });
+  const points=[];
+  for(let i=0;i<=40;i++){const t=i/40;points.push(new THREE.Vector3(Math.sin(t*Math.PI*2.2)*3.2,-0.115,35-t*70));}
+  const curve=new THREE.CatmullRomCurve3(points),verts=[],indices=[],uvs=[];
+  for(let i=0;i<=80;i++){const t=i/80,p=curve.getPoint(t),tan=curve.getTangent(t),side=new THREE.Vector3(-tan.z,0,tan.x).normalize();for(const off of [-1.65,1.65]){const v=p.clone().addScaledVector(side,off);verts.push(v.x,v.y,v.z);uvs.push(0,t*12);}if(i<80){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
+  const trail=new THREE.Mesh(geo,mat(0xb69a70,1));trail.receiveShadow=true;worldRoot.add(trail);
+  const rng=seeded(513+state.area*71);
+  for(let i=0;i<250;i++){
+    const x=rng()*70-35,z=rng()*70-35,tx=Math.sin(((35-z)/70)*Math.PI*2.2)*3.2;
+    if(Math.abs(x-state.player.x)<1.1&&Math.abs(z-state.player.z)<1.1)continue;
+    if(Math.abs(x-tx)<2.0)continue;
+    if(state.area===0&&((Math.abs(x-5)<2.8&&Math.abs(z+5)<2.5)||(Math.abs(x+5)<2.8&&Math.abs(z+4)<2.5)))continue;
+    if(state.area===1){if(i%3!==0)buildTree(x,z,0.78+rng()*0.48);else sphere(worldRoot,[x,0.12,z],[0.35,0.22,0.32],0x71836a);}
+    else if(state.area===4||state.area===3){const rock=mesh(new THREE.DodecahedronGeometry(0.5+rng()*0.45,0),mat(state.area===4?0x827e76:0x817d70,0.98),worldRoot,[x,0.24,z]);rock.scale.set(1.2,0.8+rng()*0.5,0.95);rock.rotation.set(rng(),rng()*Math.PI,rng()*0.3);}
+    else if(i%3===0){const rock=mesh(new THREE.DodecahedronGeometry(0.18+rng()*0.2,0),mat(state.area===2?0x7caaa0:0x92866d),worldRoot,[x,0.1,z]);rock.scale.set(1.2,0.65,0.85);}
+    else if(i%5===0)sphere(worldRoot,[x,0.18,z],[0.28,0.22,0.3],0x527e4c);
   }
-  const rng = seeded(513 + state.area * 71);
-  for (let i = 0; i < 235; i++) {
-    let x = rng() * 70 - 35, z = rng() * 70 - 35;
-    if (Math.abs(x - state.player.x) < 1.1 && Math.abs(z - state.player.z) < 1.1) continue;
-    if (Math.abs(x - Math.sin(((35 - z) / 70) * Math.PI * 2.2) * 3.2) < 3.2) continue;
-    if (state.area === 0 && ((Math.abs(x - 5) < 2 && Math.abs(z + 5) < 2) || (Math.abs(x + 5) < 2 && Math.abs(z + 4) < 2))) continue;
-    if (state.area === 1) buildTree(x, z, 0.82 + rng() * 0.4);
-    else if (state.area === 4) {
-      cone(worldRoot, [x, 0.42, z], 0.75 + rng() * 0.4, 1.1, 0x8f8170, 5);
-    } else if (state.area === 3) {
-      box(worldRoot, [x, 0.32, z], [0.75 + rng(), 0.64, 0.6 + rng()], 0x817d70);
-    } else if (i % 4 === 0) {
-      cone(worldRoot, [x, 0.18, z], 0.28, 0.46, state.area === 2 ? 0x9ed1bd : 0xdcc176, 5);
-    }
-  }
-  if (state.area > 0) {
-    buildWildGrass(-16, 15, 181 + state.area);
-    buildWildGrass(17, 3, 281 + state.area);
-    buildWildGrass(-17, -20, 381 + state.area);
-  } else {
-    buildWildGrass(-16, 15, 181);
-    buildWildGrass(17, 3, 281);
-  }
-  if (state.area === 2) {
-    waterMesh = mesh(new THREE.BoxGeometry(18, 0.12, 2.2), new THREE.MeshStandardMaterial({ color: 0x58b7d1, roughness: 0.3, metalness: 0.05, transparent: true, opacity: 0.76 }), worldRoot, [0, -0.035, -2], [1, 1, 1], false);
-    waterMesh.userData.water = true;
-  }
-  if (state.area === 0) {
-    buildHouse(-5, -4, 0xd0c3a6, 0x667b99, false);
-    buildHouse(5, -5, 0xe4c28e, 0xb64e38, true);
-  }
-  buildPortal();
-  buildQuestMarker();
-  // Ambient particle lanterns disabled to reduce mobile GPU load.
+  if(state.area>0){buildWildGrass(-16,15,181+state.area);buildWildGrass(17,3,281+state.area);buildWildGrass(-17,-20,381+state.area);}
+  else{buildWildGrass(-16,15,181);buildWildGrass(17,3,281);for(const [x,z] of [[-9,-8],[9,-8],[-10,1],[10,1],[-7,8],[7,9]]){sphere(worldRoot,[x,0.35,z],[0.75,0.42,0.68],0x56834d);sphere(worldRoot,[x+0.22,0.53,z-0.08],[0.34,0.28,0.32],0x79a95a);}}
+  if(state.area===2){waterMesh=mesh(new THREE.BoxGeometry(18,0.12,2.2),new THREE.MeshStandardMaterial({color:0x58b7d1,roughness:0.22,metalness:0.08,transparent:true,opacity:0.82}),worldRoot,[0,-0.035,-2],[1,1,1],false);waterMesh.userData.water=true;for(let i=0;i<26;i++){const x=(i/25-0.5)*19,z=-2+(i%2?1.45:-1.45);sphere(worldRoot,[x,0.08,z],[0.22,0.1,0.15],0x9caa9b);if(i%3===0)for(let j=0;j<3;j++){const reed=mesh(new THREE.ConeGeometry(0.035,0.75,5),mat(0x648b56),worldRoot,[x+(j-1)*0.09,0.42,z+0.15]);reed.rotation.z=(j-1)*0.18;}}}
+  if(state.area===0){buildHouse(-5,-4,0xd0c3a6,0x667b99,false);buildHouse(5,-5,0xe4c28e,0xb64e38,true);}
+  buildPortal();buildQuestMarker();
 }
-
 function addGateSign(parent, headline, subtitle) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 144;
   const context = canvas.getContext('2d');
