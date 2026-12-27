@@ -2283,13 +2283,48 @@ function initEditor() {
     '<header class="ee-top"><div class="ee-brand"><span class="ee-mark">◆</span><div><b>EMBERBOUND EDITOR</b><small>ASTRA SCENE WORKSPACE</small></div></div><div class="ee-top-actions"><span class="ee-status" id="ee-status">LOCAL SCENE</span><button data-cmd="save">SAVE</button><button data-cmd="export">EXPORT</button><button data-cmd="close" class="ee-close">EXIT EDITOR ×</button></div></header>',
     '<div class="ee-toolbar"><div class="ee-tool-group"><button data-tool="select" class="active">↖ SELECT</button><button data-tool="move">✥ MOVE</button><button data-tool="rotate">⟳ ROTATE</button><button data-tool="scale">⤢ SCALE</button></div><span class="ee-toolbar-hint">Select an object · Click the scene to place assets · Drag to transform</span><button data-cmd="undo">↶ UNDO</button></div>',
     '<div class="ee-workspace"><aside class="ee-panel ee-assets"><div class="ee-panel-head">PROJECT <small>ASSETS</small></div><div class="ee-asset-group"><b>NATURE</b><div class="ee-asset-grid" id="ee-nature"></div></div><div class="ee-asset-group"><b>BUILDINGS</b><div class="ee-asset-grid" id="ee-buildings"></div></div><div class="ee-asset-group"><b>TERRAIN & PROPS</b><div class="ee-asset-grid" id="ee-props"></div></div><p class="ee-note">Choose an asset, then click the scene to place it.</p></aside>',
-    '<main class="ee-viewport"><div class="ee-viewport-label"><span>SCENE</span><b id="ee-area">EMBERFIELD</b><span class="ee-live">● LIVE WORLD</span></div><div class="ee-crosshair">+</div><div class="ee-viewport-help">Scene changes appear in your game world</div></main>',
+    '<main class="ee-viewport"><div class="ee-viewport-label"><span>SCENE</span><b id="ee-area">EMBERFIELD</b><span class="ee-live">● LIVE WORLD</span></div><div class="ee-crosshair">+</div><section class="ee-worldmap"><div class="ee-worldmap-head"><b>ASTRA WORLD MAP</b><small>CLICK TO EDIT LOCATION</small></div><canvas id="ee-worldmap-canvas" width="600" height="420" aria-label="Clickable overview of all five Emberbound regions"></canvas><div class="ee-worldmap-foot">5 REGIONS · FULL WORLD OVERVIEW</div></section><div class="ee-viewport-help">Scene changes appear in your game world</div></main>',
     '<aside class="ee-panel ee-right"><section class="ee-hierarchy"><div class="ee-panel-head">HIERARCHY <button data-cmd="new">＋</button></div><div id="ee-hierarchy-list" class="ee-hierarchy-list"></div></section><section class="ee-inspector"><div class="ee-panel-head">INSPECTOR</div><div id="ee-inspector-content" class="ee-inspector-content"><div class="ee-empty">Select an object to inspect its components and transform.</div></div></section></aside></div>',
     '<input type="file" id="ee-import-file" accept="application/json,.json" hidden><footer class="ee-footer"><span>EMBERBOUND · WORLD BUILDER</span><span>Autosaves locally on this device</span><button data-cmd="import">IMPORT</button><button data-cmd="clear">CLEAR CUSTOM OBJECTS</button></footer>'
   ].join('');
   document.body.append(panel);
   const top=document.querySelector('.top-actions'),open=document.createElement('button');open.id='editor-button';open.className='online-button';open.textContent='EDITOR';open.title='Open Emberbound world editor';if(top)top.insertBefore(open,document.querySelector('#sound-toggle'));
   const $=s=>panel.querySelector(s),status=t=>$('#ee-status').textContent=t;
+  const mapCanvas=$('#ee-worldmap-canvas'),mapCtx=mapCanvas.getContext('2d');
+  function drawWorldMap(){
+    if(!mapCtx)return;
+    const ctx=mapCtx,w=mapCanvas.width,h=mapCanvas.height,row=h/5;
+    ctx.clearRect(0,0,w,h);
+    const colors=['#72965c','#386b4c','#4b8990','#887c65','#a16e4e'];
+    const labels=['EMBERFIELD','WHISPERWOOD','MOONLIT CREEK','OLD GEAR RUINS','EMBER SUMMIT'];
+    ctx.fillStyle='#15252b';ctx.fillRect(0,0,w,h);
+    for(let i=0;i<5;i++){
+      const y=i*row;
+      ctx.fillStyle=colors[i];ctx.fillRect(8,y+4,w-16,row-8);
+      ctx.fillStyle='rgba(15,30,31,.18)';
+      for(let k=0;k<13;k++){const x=18+((k*47+i*29)%(w-36));ctx.beginPath();ctx.arc(x,y+10+((k*17)%22),3+(k%3)*2,0,Math.PI*2);ctx.fill();}
+      ctx.strokeStyle='rgba(255,230,177,.25)';ctx.lineWidth=2;ctx.setLineDash([5,7]);ctx.beginPath();ctx.moveTo(18,y+row*.67);ctx.bezierCurveTo(w*.28,y+row*.18,w*.65,y+row*.95,w-18,y+row*.34);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#fff1d3';ctx.font='bold 20px Arial';ctx.textBaseline='middle';ctx.fillText(labels[i],20,y+row*.25);
+      ctx.fillStyle='rgba(255,245,218,.8)';ctx.font='15px Arial';
+      const marks=[['⌂','✿','♧'],['♧','♧','✦'],['≈','≈','✧'],['◆','▰','◆'],['▲','✦','▲']][i];
+      marks.forEach((mark,j)=>ctx.fillText(mark,w*(.28+j*.22),y+row*.7));
+      if(i<4){ctx.fillStyle='#f2d39a';ctx.beginPath();ctx.arc(w-10,y+row,6,0,Math.PI*2);ctx.fill();}
+    }
+    const px=THREE.MathUtils.clamp((state.player.x+35)/70,0,1)*(w-36)+18;
+    const py=(state.area+(THREE.MathUtils.clamp((state.player.z+35)/70,0,1)))*row;
+    ctx.save();ctx.shadowColor='#fff';ctx.shadowBlur=16;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#e96e42';ctx.lineWidth=5;ctx.stroke();ctx.restore();
+    ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;ctx.strokeRect(7,state.area*row+3,w-14,row-6);
+  }
+  mapCanvas.addEventListener('click',e=>{
+    if(!editing)return;
+    const r=mapCanvas.getBoundingClientRect(),u=THREE.MathUtils.clamp((e.clientX-r.left)/r.width,0,1),v=THREE.MathUtils.clamp((e.clientY-r.top)/r.height,0,0.999999);
+    const area=Math.min(4,Math.floor(v*5)),localY=(v*5)-area;
+    state.area=area;state.interior=0;state.battle=null;
+    state.player.set(-35+u*70,0,-35+localY*70);state.player2.copy(state.player).add(new THREE.Vector3(1.3,0,.8));
+    rebuildWorld();$('#ee-area').textContent=AREAS[state.area].toUpperCase();hierarchy();drawWorldMap();
+    status('LOCATION SELECTED');
+  });
+
   function snapshot(){return JSON.stringify(objects.map(o=>({id:o.id,name:o.name,kind:o.kind,area:o.area,x:o.group.position.x,y:o.group.position.y,z:o.group.position.z,rx:o.group.rotation.x,ry:o.group.rotation.y,rz:o.group.rotation.z,sx:o.group.scale.x,sy:o.group.scale.y,sz:o.group.scale.z})));}
   function save(){try{localStorage.setItem(KEY,snapshot());status('SAVED · LOCAL');}catch{status('SAVE FAILED');}}
   function remember(){history.push(snapshot());if(history.length>40)history.shift();}
@@ -2319,6 +2354,6 @@ function initEditor() {
   function up(e){if(drag&&drag.id===e.pointerId){drag=null;save();}}
   window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
   window.addEventListener('keydown',e=>{if(!editing)return;if(e.key==='Escape')setEditing(false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}if(e.key==='Delete')removeSelected();});
-  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';},250);
+  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';drawWorldMap();},250);
 }
 if(renderer)initEditor();
