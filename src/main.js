@@ -1228,8 +1228,7 @@ function updateActors(delta) {
   animateAdventurer(playerTwo, state.player2, moving2, state.walkPhase2, delta);
   const forward = new THREE.Vector3(Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   const right = new THREE.Vector3(Math.cos(state.yaw), 0, Math.sin(state.yaw));
-  companion.root.position.copy(state.player).addScaledVector(forward, 1.3).addScaledVector(right, 0.85);
-  animateCreature(companion, performance.now(), delta);
+  updatePals(delta, forward, right);
 }
 
 function animateAdventurer(actor, position, speed, phase, delta) {
@@ -1279,6 +1278,95 @@ function animateAdventurer(actor, position, speed, phase, delta) {
 }
 function angleDiff(target, current) { return Math.atan2(Math.sin(target - current), Math.cos(target - current)); }
 
+// ===== Creature personalities and voices =====
+const TRAITS = {
+  playful: { pitch: 1.6, rate: 1.15, speed: 4.6, lines: ['Catch me!', 'Play with me!', 'Wheee!'] },
+  curious: { pitch: 1.3, rate: 1.05, speed: 3.2, lines: ['What is that?', 'I want to look!', 'Ooh, interesting!'] },
+  sleepy: { pitch: 0.7, rate: 0.75, speed: 1.6, lines: ['So sleepy...', 'Nap time.', 'Five more minutes...'] },
+  brave: { pitch: 0.95, rate: 1, speed: 4.4, lines: ['Follow me!', 'I will protect you!', 'Let us go!'] },
+};
+const PARTNER_TRAITS = { Fizzit: 'playful' };
+let pals = null, lastSpoke = 0, voicesOn = false;
+const palSpot = new THREE.Vector3();
+
+function makePal(creature, trait, x, z) {
+  const bubble = document.createElement('div');
+  bubble.style.cssText = 'position:fixed;z-index:2;transform:translate(-50%,-100%);padding:5px 9px;border-radius:10px;background:#fff;color:#15232c;font:11px monospace;pointer-events:none;white-space:nowrap';
+  bubble.hidden = true;
+  document.body.append(bubble);
+  return { creature, trait, bubble, at: new THREE.Vector3(x, 0, z), goal: new THREE.Vector3(x, 0, z), think: 0, talk: 3 + Math.random() * 8, hush: 0 };
+}
+
+function say(pal, now) {
+  if (now - lastSpoke < 4000 || pal.at.distanceTo(state.player) > 12) return;
+  lastSpoke = now;
+  const { lines, pitch, rate } = TRAITS[pal.trait];
+  const line = lines[Math.floor(Math.random() * lines.length)];
+  pal.bubble.textContent = line;
+  pal.hush = 2.5;
+  if (voicesOn && window.speechSynthesis) {
+    const voice = new SpeechSynthesisUtterance(line);
+    voice.pitch = pitch; voice.rate = rate;
+    speechSynthesis.speak(voice);
+  }
+}
+
+function updatePals(delta, forward, right) {
+  if (!pals) {
+    pals = [makePal(companion, 'brave', state.player.x + 1, state.player.z - 1)];
+    for (const [name, type, trait, x, z] of [['Mosslet', 'Nature', 'playful', -4, 1], ['Puffern', 'Wind', 'curious', 4, -1], ['Embermound', 'Fire', 'sleepy', -3, -6]]) {
+      pals.push(makePal(makeCreature(name, type, actorRoot, [x, 0, z]), trait, x, z));
+    }
+    const button = document.createElement('button');
+    button.textContent = '🔇 VOICES';
+    button.style.cssText = 'position:fixed;right:8px;top:45%;z-index:60;padding:7px 10px;border:1px solid #fff6;border-radius:8px;background:#15232ce6;color:#fff;font:11px monospace';
+    button.addEventListener('click', () => {
+      voicesOn = !voicesOn;
+      button.textContent = voicesOn ? '🔊 VOICES' : '🔇 VOICES';
+      if (voicesOn) { lastSpoke = 0; say(pals[0], performance.now()); } else window.speechSynthesis?.cancel();
+      button.blur();
+    });
+    document.body.append(button);
+  }
+  const lead = pals[0], now = performance.now();
+  lead.creature = companion;
+  lead.trait = PARTNER_TRAITS[state.party[0].name] || 'brave';
+  pals.forEach((pal, index) => {
+    const here = index === 0 || (state.area === 0 && !state.interior);
+    pal.creature.root.visible = here;
+    pal.hush -= delta;
+    if (!here) { pal.bubble.hidden = true; return; }
+    pal.think -= delta;
+    if (pal.think <= 0) {
+      pal.think = 3 + Math.random() * 4;
+      const others = pals.filter((other) => other !== pal);
+      if (pal.trait === 'playful') pal.friend = others[Math.floor(Math.random() * others.length)];
+      else if (pal.trait === 'curious') pal.goal.set(pal.at.x + Math.random() * 14 - 7, 0, pal.at.z + Math.random() * 14 - 7);
+      else if (pal.trait === 'sleepy') pal.goal.copy(Math.random() < 0.6 ? pal.at : palSpot.set(pal.at.x + Math.random() * 4 - 2, 0, pal.at.z + Math.random() * 4 - 2));
+    }
+    if (pal.trait === 'playful' && pal.friend) pal.goal.copy(pal.friend.at).addScalar(0.9).setY(0);
+    if (pal.trait === 'brave') pal.goal.copy(state.player).addScaledVector(forward, 2.2).addScaledVector(right, 0.8);
+    // The partner may wander, but comes back to you.
+    if (index === 0 && (state.interior || pal.at.distanceTo(state.player) > 8)) pal.goal.copy(state.player).addScaledVector(right, 1.2);
+    if (index === 0 && pal.at.distanceTo(state.player) > 16) pal.at.copy(state.player).addScaledVector(right, 1.2);
+    pal.goal.x = THREE.MathUtils.clamp(pal.goal.x, -30, 30);
+    pal.goal.z = THREE.MathUtils.clamp(pal.goal.z, -30, 30);
+    palSpot.copy(pal.goal).sub(pal.at).setY(0);
+    const distance = palSpot.length(), step = Math.min(distance, TRAITS[pal.trait].speed * delta);
+    if (distance > 0.3) pal.at.addScaledVector(palSpot.normalize(), step);
+    pal.creature.root.position.x = pal.at.x;
+    pal.creature.root.position.z = pal.at.z;
+    animateCreature(pal.creature, now, delta);
+    if (distance > 0.3) pal.creature.root.rotation.y = Math.atan2(-palSpot.x, -palSpot.z);
+    pal.talk -= delta;
+    if (pal.talk <= 0) { pal.talk = 8 + Math.random() * 10; say(pal, now); }
+    palSpot.copy(pal.at).setY(1.8).project(camera);
+    pal.bubble.hidden = pal.hush <= 0 || palSpot.z > 1;
+    pal.bubble.style.left = `${(palSpot.x + 1) * innerWidth / 2}px`;
+    pal.bubble.style.top = `${(1 - palSpot.y) * innerHeight / 2}px`;
+  });
+}
+
 function updateCamera(delta) {
   const midpoint = onlineSession.peerPresent
     ? new THREE.Vector3((state.player.x + state.player2.x) * 0.5, 0, (state.player.z + state.player2.z) * 0.5)
@@ -1307,6 +1395,7 @@ function frame(now) {
       if (state.jumpY[i] === 0) state.jumpV[i] = 0;
     }
   }
+  if (state.battle) pals?.forEach((pal) => { pal.bubble.hidden = true; });
   if (!state.battle) updateActors(delta);
   else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); animateCreature(companion, now, delta, true); }
   animateCreature(questCreature, now, delta);
