@@ -1740,7 +1740,8 @@ function frame(now) {
     }
   }
   if (state.battle) pals?.forEach((pal) => { pal.bubble.hidden = true; });
-  if (!state.battle && !playerEditorActive) updateActors(delta);
+  if (playerEditorActive) { /* Freeze gameplay actors while the character studio is open. */ }
+  else if (!state.battle) updateActors(delta);
   else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); animateCreature(companion, now, delta, true); }
   animateCreature(questCreature, now, delta);
   animateCreature(battleCreature, now, delta, true);
