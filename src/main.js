@@ -111,7 +111,7 @@ const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, b
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', precision: 'highp' });
 } catch (error) {
   console.error(error);
   $('#welcome').classList.add('dismissed');
@@ -133,14 +133,24 @@ const desiredCamera = new THREE.Vector3();
 const lookTarget = new THREE.Vector3();
 
 if (renderer) {
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.2));
+  const isCompactDevice = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isCompactDevice ? 1.35 : 1.85));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = false;
-  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = true;
+  renderer.info.autoReset = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.18;
+  renderer.setClearColor(0x93c8dc, 1);
   sceneHost.appendChild(renderer.domElement);
+  window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    const compact = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, compact ? 1.35 : 1.85));
+    renderer.setSize(innerWidth, innerHeight);
+  }, { passive: true });
   setupScene();
   playerOne = makeAdventurer(0x45678f, 0xc95032);
   playerTwo = makeAdventurer(0x438271, 0x39a99b);
@@ -161,7 +171,13 @@ function setupScene() {
   scene.add(hemiLight);
   sunLight = new THREE.DirectionalLight(0xffedcf, 2.35);
   sunLight.position.set(-8, 15, 8);
-  sunLight.castShadow = false;
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 1024 : 1536, matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 1024 : 1536);
+  sunLight.shadow.camera.left = -42; sunLight.shadow.camera.right = 42;
+  sunLight.shadow.camera.top = 42; sunLight.shadow.camera.bottom = -42;
+  sunLight.shadow.camera.near = 0.5; sunLight.shadow.camera.far = 110;
+  sunLight.shadow.normalBias = 0.035; sunLight.shadow.bias = -0.00012;
+  sunLight.shadow.radius = 3;
   scene.add(sunLight);
   fillLight = new THREE.DirectionalLight(0xb2d8ff, 0.55);
   fillLight.position.set(8, 5, -10);
@@ -223,7 +239,7 @@ function loadBiomeTextures() {
   const configure = (texture, color = false) => {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(1, 1);
-    texture.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy());
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (color) texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
   };
@@ -246,7 +262,7 @@ function applyBiomeTexture(area, pair) {
 }
 
 function mat(color, roughness = 0.9, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.025, ...extra });
 }
 function mesh(geometry, material, parent, position, scale = [1, 1, 1], castShadow = true) {
   const object = new THREE.Mesh(geometry, material);
@@ -1588,12 +1604,12 @@ function updateCamera(delta) {
     desiredCamera.set(midpoint.x + Math.sin(state.yaw) * horizontal, 2.7 + state.distance * Math.sin(state.pitch), midpoint.z + Math.cos(state.yaw) * horizontal);
     lookTarget.set(midpoint.x, 0.65, midpoint.z);
   }
-  camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * delta));
+  camera.position.lerp(desiredCamera, 1 - Math.exp(-9 * delta));
   camera.lookAt(lookTarget);
 }
 
 function frame(now) {
-  const delta = Math.min(0.045, Math.max(0.001, (now - lastFrame) / 1000)); lastFrame = now;
+  const delta = Math.min(0.033, Math.max(0.001, (now - lastFrame) / 1000)); lastFrame = now;
   for (let i = 0; i < 2; i++) {
     if (i === 1 && onlineSession.peerPresent) continue;
     if (state.jumpY[i] > 0 || state.jumpV[i] > 0) {
