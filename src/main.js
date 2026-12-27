@@ -1564,6 +1564,18 @@ renderer?.domElement.addEventListener('wheel', (event) => { if (!state.firstPers
 
 const stick = $('#virtual-stick');
 const knob = $('#stick-knob');
+
+// Enable the on-screen controls on touch-first devices. The stylesheet
+// intentionally scopes the joystick to this class, so it must be applied.
+function updateTouchMode() {
+  const touchMode = (navigator.maxTouchPoints || 0) > 0 ||
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.matchMedia('(max-width: 760px)').matches;
+  gameEl.classList.toggle('touch-device', touchMode);
+}
+updateTouchMode();
+window.addEventListener('resize', updateTouchMode);
+window.addEventListener('orientationchange', updateTouchMode);
 let activeStickPointer = null;
 
 stick.style.touchAction = 'none';
