@@ -1685,3 +1685,131 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.2)); renderer.setSize(innerWidth, innerHeight);
 });
+
+// ===== Editor mode =====
+function initEditor() {
+const KEY = 'emberbound-map';
+const mat = (color) => new THREE.MeshLambertMaterial({ color });
+const part = (group, geometry, color, y, x = 0, z = 0) => {
+  const mesh = new THREE.Mesh(geometry, mat(color));
+  mesh.position.set(x, y, z);
+  group.add(mesh);
+};
+const KINDS = {
+  Tree: (g) => { part(g, new THREE.CylinderGeometry(.2, .3, 1.2, 6), 0x7a5236, .6); part(g, new THREE.ConeGeometry(1, 2.2, 7), 0x3f7d4a, 2.1); },
+  Rock: (g) => part(g, new THREE.DodecahedronGeometry(.6), 0x8a8f96, .35),
+  House: (g) => { part(g, new THREE.BoxGeometry(2, 1.4, 1.8), 0xd8bd91, .7); const roof = new THREE.ConeGeometry(1.7, 1, 4); roof.rotateY(Math.PI / 4); part(g, roof, 0xc95032, 1.9); },
+  Fence: (g) => { for (const x of [-.6, .6]) part(g, new THREE.BoxGeometry(.18, .9, .18), 0x8b6240, .45, x); part(g, new THREE.BoxGeometry(1.5, .15, .1), 0xa9784d, .65); },
+  Flower: (g) => { part(g, new THREE.CylinderGeometry(.04, .04, .4), 0x3f7d4a, .2); part(g, new THREE.IcosahedronGeometry(.18), 0xf2789f, .45); },
+  Lamp: (g) => { part(g, new THREE.CylinderGeometry(.07, .1, 1.8, 6), 0x2c3a44, .9); part(g, new THREE.IcosahedronGeometry(.25), 0xffd36b, 1.9); },
+};
+
+  const canvas = renderer.domElement;
+  const root = new THREE.Group();
+  scene.add(root);
+  let items = [], editing = false, tool = 'Tree', turn = 0, shown = '', down = null;
+
+  const valid = (list) => Array.isArray(list) ? list.filter((i) => i && KINDS[i.k] && Number.isFinite(i.x) && Number.isFinite(i.z)) : [];
+  const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {} };
+
+  function draw() {
+    for (const object of [...root.children]) {
+      object.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
+      root.remove(object);
+    }
+    for (const item of items) {
+      if (item.a !== state.area) continue;
+      const g = new THREE.Group();
+      KINDS[item.k](g);
+      g.position.set(item.x, 0, item.z);
+      g.rotation.y = item.r || 0;
+      g.userData.item = item;
+      root.add(g);
+    }
+  }
+
+  const saved = stored();
+  if (saved) { try { items = valid(JSON.parse(saved)); } catch {} draw(); }
+  else fetch(`${import.meta.env.BASE_URL}map.json`).then((r) => r.ok ? r.json() : []).then((list) => { items = valid(list); draw(); }).catch(() => {});
+
+  // Redraw on area change; hide inside buildings.
+  setInterval(() => {
+    root.visible = !state.interior;
+    if (shown !== String(state.area)) { shown = String(state.area); draw(); }
+  }, 200);
+
+  const panel = document.createElement('div');
+  panel.style.cssText = 'position:fixed;left:8px;top:42%;z-index:60;display:flex;flex-direction:column;gap:4px;max-height:50%;overflow:auto';
+  const button = (label, action) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = 'padding:7px 10px;border:1px solid #fff6;border-radius:8px;background:#15232ce6;color:#fff;font:11px monospace';
+    b.addEventListener('click', () => { action(); b.blur(); });
+    panel.append(b);
+    return b;
+  };
+  const tools = [];
+  const toggle = button('✎ EDITOR', () => {
+    editing = !editing;
+    down = null;
+    if (editing && document.pointerLockElement) document.exitPointerLock();
+    toggle.textContent = editing ? '✓ DONE' : '✎ EDITOR';
+    tools.forEach((b) => { b.hidden = !editing; });
+  });
+  const pick = (name) => { tool = name; tools.forEach((b) => { b.style.background = b.textContent === name ? '#c65b3f' : '#15232ce6'; }); };
+  for (const name of [...Object.keys(KINDS), 'Erase']) tools.push(button(name, () => pick(name)));
+  tools.push(button('Rotate', () => { turn = (turn + Math.PI / 4) % (Math.PI * 2); }));
+  tools.push(button('Export', () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(items)], { type: 'application/json' }));
+    link.download = 'map.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }));
+  tools.forEach((b) => { b.hidden = true; });
+  pick(tool);
+  document.body.append(panel);
+
+  const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  function apply(x, y) {
+    if (state.interior || state.battle) return;
+    const box = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2), camera);
+    if (!ray.ray.intersectPlane(ground, hit) || Math.abs(hit.x) > 36 || Math.abs(hit.z) > 36) return;
+    if (tool === 'Erase') {
+      let best = -1, distance = 1.8;
+      items.forEach((item, i) => {
+        const d = Math.hypot(item.x - hit.x, item.z - hit.z);
+        if (item.a === state.area && d < distance) { best = i; distance = d; }
+      });
+      if (best < 0) return;
+      items.splice(best, 1);
+    } else {
+      items.push({ k: tool, a: state.area, x: Math.round(hit.x * 2) / 2, z: Math.round(hit.z * 2) / 2, r: turn });
+    }
+    save();
+    draw();
+  }
+
+  // While editing: tap places, drag turns the camera. Capture phase blocks mouse lock.
+  window.addEventListener('pointerdown', (e) => {
+    if (!editing || e.target !== canvas) return;
+    e.stopImmediatePropagation();
+    if (!down) down = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, moved: false, button: e.button };
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.moved = true;
+    if (down.moved) state.yaw -= (e.clientX - down.last) * 0.006;
+    down.last = e.clientX;
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    if (!down.moved && down.button === 0) apply(e.clientX, e.clientY);
+    down = null;
+  });
+  window.addEventListener('pointercancel', () => { down = null; });
+}
+
+if (renderer) initEditor();
