@@ -1621,26 +1621,54 @@ function releaseStick() {
   knob.style.transform = 'translate(0, 0)';
 }
 
-stick.addEventListener('pointerdown', event => {
+// Listen at document level in capture phase: mobile browsers can retarget
+// pointer events when a touch begins on a child or another overlay.
+function pointInsideStick(x, y) {
+  const rect = stick.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 &&
+    x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+document.addEventListener('pointerdown', event => {
   if (activeStickPointer !== null || state.battle || !state.started) return;
+  if (!stick.contains(event.target) && !pointInsideStick(event.clientX, event.clientY)) return;
   event.preventDefault();
+  event.stopPropagation();
   activeStickPointer = event.pointerId;
-  try { stick.setPointerCapture(event.pointerId); } catch {}
   setStickFromPoint(event.clientX, event.clientY);
-});
-
-stick.addEventListener('pointermove', event => {
+}, { capture: true, passive: false });
+document.addEventListener('pointermove', event => {
   if (event.pointerId !== activeStickPointer) return;
   event.preventDefault();
   setStickFromPoint(event.clientX, event.clientY);
-});
-
+}, { capture: true, passive: false });
 function endStickPointer(event) {
   if (event.pointerId === activeStickPointer) releaseStick();
 }
-stick.addEventListener('pointerup', endStickPointer);
-stick.addEventListener('pointercancel', endStickPointer);
-stick.addEventListener('lostpointercapture', endStickPointer);
+document.addEventListener('pointerup', endStickPointer, true);
+document.addEventListener('pointercancel', endStickPointer, true);
+
+// Touch-event fallback for browsers/webviews with unreliable Pointer Events.
+document.addEventListener('touchstart', event => {
+  if (activeStickPointer !== null || state.battle || !state.started) return;
+  const touch = [...event.changedTouches].find(t => pointInsideStick(t.clientX, t.clientY));
+  if (!touch) return;
+  event.preventDefault();
+  activeStickPointer = -touch.identifier - 1;
+  setStickFromPoint(touch.clientX, touch.clientY);
+}, { capture: true, passive: false });
+document.addEventListener('touchmove', event => {
+  if (activeStickPointer === null || activeStickPointer >= 0) return;
+  const touch = [...event.changedTouches].find(t => -t.identifier - 1 === activeStickPointer);
+  if (!touch) return;
+  event.preventDefault();
+  setStickFromPoint(touch.clientX, touch.clientY);
+}, { capture: true, passive: false });
+function endStickTouch(event) {
+  if (activeStickPointer === null || activeStickPointer >= 0) return;
+  if ([...event.changedTouches].some(t => -t.identifier - 1 === activeStickPointer)) releaseStick();
+}
+document.addEventListener('touchend', endStickTouch, true);
+document.addEventListener('touchcancel', endStickTouch, true);
 window.addEventListener('blur', releaseStick);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
