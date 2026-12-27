@@ -2258,130 +2258,67 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.2)); renderer.setSize(innerWidth, innerHeight);
 });
 
-// ===== Editor mode =====
+// ===== Unity-style Emberbound scene editor =====
 function initEditor() {
-const KEY = 'emberbound-map';
-const mat = (color) => new THREE.MeshLambertMaterial({ color });
-const part = (group, geometry, color, y, x = 0, z = 0) => {
-  const mesh = new THREE.Mesh(geometry, mat(color));
-  mesh.position.set(x, y, z);
-  group.add(mesh);
-};
-const KINDS = {
-  Tree: (g) => { part(g, new THREE.CylinderGeometry(.2, .3, 1.2, 6), 0x7a5236, .6); part(g, new THREE.ConeGeometry(1, 2.2, 7), 0x3f7d4a, 2.1); },
-  Rock: (g) => part(g, new THREE.DodecahedronGeometry(.6), 0x8a8f96, .35),
-  House: (g) => { part(g, new THREE.BoxGeometry(2, 1.4, 1.8), 0xd8bd91, .7); const roof = new THREE.ConeGeometry(1.7, 1, 4); roof.rotateY(Math.PI / 4); part(g, roof, 0xc95032, 1.9); },
-  Fence: (g) => { for (const x of [-.6, .6]) part(g, new THREE.BoxGeometry(.18, .9, .18), 0x8b6240, .45, x); part(g, new THREE.BoxGeometry(1.5, .15, .1), 0xa9784d, .65); },
-  Flower: (g) => { part(g, new THREE.CylinderGeometry(.04, .04, .4), 0x3f7d4a, .2); part(g, new THREE.IcosahedronGeometry(.18), 0xf2789f, .45); },
-  Lamp: (g) => { part(g, new THREE.CylinderGeometry(.07, .1, 1.8, 6), 0x2c3a44, .9); part(g, new THREE.IcosahedronGeometry(.25), 0xffd36b, 1.9); },
-};
-
-  const canvas = renderer.domElement;
-  const root = new THREE.Group();
-  scene.add(root);
-  let items = [], editing = false, tool = 'Tree', turn = 0, shown = '', down = null;
-
-  const valid = (list) => Array.isArray(list) ? list.filter((i) => i && KINDS[i.k] && Number.isFinite(i.x) && Number.isFinite(i.z)) : [];
-  const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {} };
-
-  function draw() {
-    for (const object of [...root.children]) {
-      object.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
-      root.remove(object);
-    }
-    for (const item of items) {
-      if (item.a !== state.area) continue;
-      const g = new THREE.Group();
-      KINDS[item.k](g);
-      g.position.set(item.x, 0, item.z);
-      g.rotation.y = item.r || 0;
-      g.userData.item = item;
-      root.add(g);
-    }
-  }
-
-  const saved = stored();
-  if (saved) { try { items = valid(JSON.parse(saved)); } catch {} draw(); }
-  else fetch(`${import.meta.env.BASE_URL}map.json`).then((r) => r.ok ? r.json() : []).then((list) => { items = valid(list); draw(); }).catch(() => {});
-
-  // Redraw on area change; hide inside buildings.
-  setInterval(() => {
-    root.visible = !state.interior;
-    if (shown !== String(state.area)) { shown = String(state.area); draw(); }
-  }, 200);
-
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;left:8px;top:42%;z-index:60;display:flex;flex-direction:column;gap:4px;max-height:50%;overflow:auto';
-  const button = (label, action) => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.style.cssText = 'padding:7px 10px;border:1px solid #fff6;border-radius:8px;background:#15232ce6;color:#fff;font:11px monospace';
-    b.addEventListener('click', () => { action(); b.blur(); });
-    panel.append(b);
-    return b;
+  const KEY='emberbound-editor-scene-v1', root=new THREE.Group(); root.name='Editor Objects'; scene.add(root);
+  let objects=[],selected=null,asset='Tree',tool='select',editing=false,drag=null,nextId=1,history=[];
+  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),point=new THREE.Vector3();
+  const grid=new THREE.GridHelper(76,76,0xb5d2c5,0x67847a);grid.position.y=.015;grid.material.transparent=true;grid.material.opacity=.3;grid.visible=false;scene.add(grid);
+  const boxHelper=new THREE.BoxHelper(new THREE.Object3D(),0xffc66d);boxHelper.visible=false;scene.add(boxHelper);
+  const mat=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r??.8,metalness:.04});
+  function piece(g,geo,color,pos,rough){const m=new THREE.Mesh(geo,mat(color,rough));m.position.set(pos[0],pos[1],pos[2]);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
+  const build={
+    Tree:g=>{piece(g,new THREE.CylinderGeometry(.18,.3,1.5,9),0x725039,[0,.75,0]);piece(g,new THREE.IcosahedronGeometry(.95,2),0x39764a,[0,1.9,0]);piece(g,new THREE.IcosahedronGeometry(.7,1),0x548c50,[.48,2.25,.12]);piece(g,new THREE.IcosahedronGeometry(.58,1),0x6a9b58,[-.42,2.35,-.08]);},
+    Bush:g=>{for(let i=0;i<5;i++){const a=i*Math.PI*2/5;piece(g,new THREE.IcosahedronGeometry(.48,1),i%2?0x477c49:0x659452,[Math.cos(a)*.34,.45,Math.sin(a)*.34]);}},
+    Flower:g=>{piece(g,new THREE.CylinderGeometry(.035,.045,.65,7),0x477d45,[0,.32,0]);for(let i=0;i<6;i++){const a=i*Math.PI/3;piece(g,new THREE.SphereGeometry(.15,12,9),0xe7a6b4,[Math.cos(a)*.19,.67,Math.sin(a)*.19]);}piece(g,new THREE.SphereGeometry(.1,12,9),0xffd66e,[0,.69,0]);},
+    House:g=>{piece(g,new THREE.BoxGeometry(2.6,1.8,2.2),0xd9c49d,[0,.9,0]);const roof=new THREE.ConeGeometry(1.95,1.15,4);roof.rotateY(Math.PI/4);piece(g,roof,0x9f5140,[0,2.28,0]);piece(g,new THREE.BoxGeometry(.48,.9,.08),0x654633,[0,.48,-1.15]);},
+    Fence:g=>{for(const x of [-.7,0,.7])piece(g,new THREE.BoxGeometry(.13,.9,.13),0x896343,[x,.45,0]);piece(g,new THREE.BoxGeometry(1.65,.14,.14),0xb18456,[0,.68,0]);piece(g,new THREE.BoxGeometry(1.65,.14,.14),0xb18456,[0,.34,0]);},
+    Lamp:g=>{piece(g,new THREE.CylinderGeometry(.07,.12,1.8,9),0x38444a,[0,.9,0]);piece(g,new THREE.BoxGeometry(.42,.08,.42),0x38444a,[0,1.85,0]);piece(g,new THREE.SphereGeometry(.2,16,12),0xffd36b,[0,2.1,0],.3);},
+    Rock:g=>{const m=piece(g,new THREE.IcosahedronGeometry(.62,2),0x89939a,[0,.42,0]);m.scale.set(1.2,.78,.95);},
+    Crystal:g=>{const m=piece(g,new THREE.OctahedronGeometry(.68,1),0x65c8d1,[0,.72,0],.28);m.material.metalness=.2;},
+    Ruin:g=>{piece(g,new THREE.BoxGeometry(.35,2.6,.38),0x827b70,[-.7,1.3,0]);piece(g,new THREE.BoxGeometry(.35,2.2,.38),0x9a8f7d,[.7,1.1,0]);piece(g,new THREE.BoxGeometry(1.9,.35,.5),0xb0a18b,[0,2.45,0]);}
   };
-  const tools = [];
-  const toggle = button('✎ EDITOR', () => {
-    editing = !editing;
-    down = null;
-    if (editing && document.pointerLockElement) document.exitPointerLock();
-    toggle.textContent = editing ? '✓ DONE' : '✎ EDITOR';
-    tools.forEach((b) => { b.hidden = !editing; });
-  });
-  const pick = (name) => { tool = name; tools.forEach((b) => { b.style.background = b.textContent === name ? '#c65b3f' : '#15232ce6'; }); };
-  for (const name of [...Object.keys(KINDS), 'Erase']) tools.push(button(name, () => pick(name)));
-  tools.push(button('Rotate', () => { turn = (turn + Math.PI / 4) % (Math.PI * 2); }));
-  tools.push(button('Export', () => {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(items)], { type: 'application/json' }));
-    link.download = 'map.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  }));
-  tools.forEach((b) => { b.hidden = true; });
-  pick(tool);
+  const panel=document.createElement('section');panel.id='ember-editor';panel.className='ember-editor';panel.hidden=true;
+  panel.innerHTML=[
+    '<header class="ee-top"><div class="ee-brand"><span class="ee-mark">◆</span><div><b>EMBERBOUND EDITOR</b><small>ASTRA SCENE WORKSPACE</small></div></div><div class="ee-top-actions"><span class="ee-status" id="ee-status">LOCAL SCENE</span><button data-cmd="save">SAVE</button><button data-cmd="export">EXPORT</button><button data-cmd="close" class="ee-close">EXIT EDITOR ×</button></div></header>',
+    '<div class="ee-toolbar"><div class="ee-tool-group"><button data-tool="select" class="active">↖ SELECT</button><button data-tool="move">✥ MOVE</button><button data-tool="rotate">⟳ ROTATE</button><button data-tool="scale">⤢ SCALE</button></div><span class="ee-toolbar-hint">Select an object · Click the scene to place assets · Drag to transform</span><button data-cmd="undo">↶ UNDO</button></div>',
+    '<div class="ee-workspace"><aside class="ee-panel ee-assets"><div class="ee-panel-head">PROJECT <small>ASSETS</small></div><div class="ee-asset-group"><b>NATURE</b><div class="ee-asset-grid" id="ee-nature"></div></div><div class="ee-asset-group"><b>BUILDINGS</b><div class="ee-asset-grid" id="ee-buildings"></div></div><div class="ee-asset-group"><b>TERRAIN & PROPS</b><div class="ee-asset-grid" id="ee-props"></div></div><p class="ee-note">Choose an asset, then click the scene to place it.</p></aside>',
+    '<main class="ee-viewport"><div class="ee-viewport-label"><span>SCENE</span><b id="ee-area">EMBERFIELD</b><span class="ee-live">● LIVE WORLD</span></div><div class="ee-crosshair">+</div><div class="ee-viewport-help">Scene changes appear in your game world</div></main>',
+    '<aside class="ee-panel ee-right"><section class="ee-hierarchy"><div class="ee-panel-head">HIERARCHY <button data-cmd="new">＋</button></div><div id="ee-hierarchy-list" class="ee-hierarchy-list"></div></section><section class="ee-inspector"><div class="ee-panel-head">INSPECTOR</div><div id="ee-inspector-content" class="ee-inspector-content"><div class="ee-empty">Select an object to inspect its components and transform.</div></div></section></aside></div>',
+    '<input type="file" id="ee-import-file" accept="application/json,.json" hidden><footer class="ee-footer"><span>EMBERBOUND · WORLD BUILDER</span><span>Autosaves locally on this device</span><button data-cmd="import">IMPORT</button><button data-cmd="clear">CLEAR CUSTOM OBJECTS</button></footer>'
+  ].join('');
   document.body.append(panel);
-
-  const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
-  function apply(x, y) {
-    if (state.interior || state.battle) return;
-    const box = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2), camera);
-    if (!ray.ray.intersectPlane(ground, hit) || Math.abs(hit.x) > 36 || Math.abs(hit.z) > 36) return;
-    if (tool === 'Erase') {
-      let best = -1, distance = 1.8;
-      items.forEach((item, i) => {
-        const d = Math.hypot(item.x - hit.x, item.z - hit.z);
-        if (item.a === state.area && d < distance) { best = i; distance = d; }
-      });
-      if (best < 0) return;
-      items.splice(best, 1);
-    } else {
-      items.push({ k: tool, a: state.area, x: Math.round(hit.x * 2) / 2, z: Math.round(hit.z * 2) / 2, r: turn });
-    }
-    save();
-    draw();
-  }
-
-  // While editing: tap places, drag turns the camera. Capture phase blocks mouse lock.
-  window.addEventListener('pointerdown', (e) => {
-    if (!editing || e.target !== canvas) return;
-    e.stopImmediatePropagation();
-    if (!down) down = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, moved: false, button: e.button };
-  }, true);
-  window.addEventListener('pointermove', (e) => {
-    if (!down || e.pointerId !== down.id) return;
-    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.moved = true;
-    if (down.moved) state.yaw -= (e.clientX - down.last) * 0.006;
-    down.last = e.clientX;
-  });
-  window.addEventListener('pointerup', (e) => {
-    if (!down || e.pointerId !== down.id) return;
-    if (!down.moved && down.button === 0) apply(e.clientX, e.clientY);
-    down = null;
-  });
-  window.addEventListener('pointercancel', () => { down = null; });
+  const top=document.querySelector('.top-actions'),open=document.createElement('button');open.id='editor-button';open.className='online-button';open.textContent='EDITOR';open.title='Open Emberbound world editor';if(top)top.insertBefore(open,document.querySelector('#sound-toggle'));
+  const $=s=>panel.querySelector(s),status=t=>$('#ee-status').textContent=t;
+  function snapshot(){return JSON.stringify(objects.map(o=>({id:o.id,name:o.name,kind:o.kind,area:o.area,x:o.group.position.x,y:o.group.position.y,z:o.group.position.z,rx:o.group.rotation.x,ry:o.group.rotation.y,rz:o.group.rotation.z,sx:o.group.scale.x,sy:o.group.scale.y,sz:o.group.scale.z})));}
+  function save(){try{localStorage.setItem(KEY,snapshot());status('SAVED · LOCAL');}catch{status('SAVE FAILED');}}
+  function remember(){history.push(snapshot());if(history.length>40)history.shift();}
+  function dispose(o){root.remove(o.group);o.group.traverse(c=>{c.geometry?.dispose();if(c.material){if(Array.isArray(c.material))c.material.forEach(m=>m.dispose());else c.material.dispose();}});}
+  function make(d){const g=new THREE.Group();g.name=d.name;g.position.set(d.x,d.y,d.z);g.rotation.set(d.rx||0,d.ry||0,d.rz||0);g.scale.set(d.sx||1,d.sy||1,d.sz||1);build[d.kind](g);g.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;}});root.add(g);return{id:d.id,name:d.name,kind:d.kind,area:d.area,group:g};}
+  function select(o){selected=o;hierarchy();inspector();if(o){boxHelper.setFromObject(o.group);boxHelper.visible=true;}else boxHelper.visible=false;}
+  function hierarchy(){const host=$('#ee-hierarchy-list');host.innerHTML='<div class="ee-scene-root">▾  '+(AREAS[state.area]||'ASTRA')+'</div>';const current=objects.filter(o=>o.area===state.area);if(!current.length){host.innerHTML+='<p class="ee-hierarchy-empty">No custom objects here yet.</p>';return;}current.forEach(o=>{const b=document.createElement('button');b.className='ee-object-row'+(o===selected?' selected':'');b.innerHTML='<span>◇</span><span></span><small>●</small>';b.children[1].textContent=o.name;b.onclick=()=>select(o);host.append(b);});}
+  function field(host,label,get,set,step){const wrap=document.createElement('label');wrap.className='ee-field';const cap=document.createElement('span');cap.textContent=label;const input=document.createElement('input');input.type='number';input.step=step||'.1';input.value=Number(get()).toFixed(2);input.onchange=()=>{if(!selected)return;remember();set(Number(input.value));boxHelper.setFromObject(selected.group);save();};wrap.append(cap,input);host.append(wrap);}
+  function inspector(){const host=$('#ee-inspector-content');host.innerHTML='';if(!selected){host.innerHTML='<div class="ee-empty">Select an object to inspect its components and transform.</div>';return;}const name=document.createElement('input');name.className='ee-object-name';name.value=selected.name;name.onchange=()=>{selected.name=name.value.trim()||selected.kind;selected.group.name=selected.name;hierarchy();save();};const type=document.createElement('div');type.className='ee-component-title';type.textContent='◇  '+selected.kind.toUpperCase()+' COMPONENT';const comp=document.createElement('div');comp.className='ee-component';comp.innerHTML='<b>TRANSFORM</b>';const grid=document.createElement('div');grid.className='ee-transform-grid';[['X',()=>selected.group.position.x,v=>selected.group.position.x=v],['Y',()=>selected.group.position.y,v=>selected.group.position.y=v],['Z',()=>selected.group.position.z,v=>selected.group.position.z=v],['RX',()=>THREE.MathUtils.radToDeg(selected.group.rotation.x),v=>selected.group.rotation.x=THREE.MathUtils.degToRad(v)],['RY',()=>THREE.MathUtils.radToDeg(selected.group.rotation.y),v=>selected.group.rotation.y=THREE.MathUtils.degToRad(v)],['RZ',()=>THREE.MathUtils.radToDeg(selected.group.rotation.z),v=>selected.group.rotation.z=THREE.MathUtils.degToRad(v)],['SX',()=>selected.group.scale.x,v=>selected.group.scale.x=v],['SY',()=>selected.group.scale.y,v=>selected.group.scale.y=v],['SZ',()=>selected.group.scale.z,v=>selected.group.scale.z=v]].forEach(a=>field(grid,a[0],a[1],a[2],a[0][0]==='R'?'1':'.1'));comp.append(grid);const actions=document.createElement('div');actions.className='ee-object-actions';const duplicate=document.createElement('button');duplicate.textContent='DUPLICATE';duplicate.onclick=()=>{remember();const d={id:String(nextId++),name:selected.name+' Copy',kind:selected.kind,area:selected.area,x:selected.group.position.x+1,y:selected.group.position.y,z:selected.group.position.z+1,ry:selected.group.rotation.y,sx:selected.group.scale.x,sy:selected.group.scale.y,sz:selected.group.scale.z};const o=make(d);objects.push(o);select(o);save();};const del=document.createElement('button');del.textContent='DELETE';del.onclick=()=>{remember();const old=selected;objects=objects.filter(o=>o!==old);dispose(old);select(null);save();};actions.append(duplicate,del);host.append(name,type,comp,actions);}
+  function load(raw){let data;try{data=JSON.parse(raw);}catch{return false;}if(!Array.isArray(data))return false;objects.forEach(dispose);objects=[];selected=null;for(const d of data){if(!d||!build[d.kind]||![d.x,d.y,d.z].every(Number.isFinite))continue;objects.push(make({id:String(d.id||nextId++),name:String(d.name||d.kind),kind:d.kind,area:Number.isInteger(d.area)?d.area:state.area,x:d.x,y:d.y,z:d.z,rx:d.rx||0,ry:d.ry||0,rz:d.rz||0,sx:d.sx||1,sy:d.sy||1,sz:d.sz||1}));}hierarchy();inspector();boxHelper.visible=false;save();return true;}
+  function setTool(t){tool=t;panel.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));}
+  function setEditing(v){editing=v;panel.hidden=!v;grid.visible=v&&!state.interior;open.classList.toggle('editor-active',v);if(v&&document.pointerLockElement)document.exitPointerLock();if(v){$('#ee-area').textContent=AREAS[state.area]||'ASTRA';hierarchy();inspector();}else{drag=null;boxHelper.visible=false;}}
+  function worldPoint(x,y){const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2),camera);return ray.ray.intersectPlane(plane,point)?point.clone():null;}
+  function add(kind,p){if(objects.length>500)return;remember();const d={id:String(nextId++),name:kind+' '+nextId,kind,area:state.area,x:Math.round(p.x*2)/2,y:0,z:Math.round(p.z*2)/2};const o=make(d);objects.push(o);select(o);save();}
+  function exportScene(){save();const url=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='emberbound-astra-scene.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function undo(){if(!history.length)return;load(history.pop());status('UNDO COMPLETE');}
+  function removeSelected(){if(!selected)return;remember();const old=selected;objects=objects.filter(o=>o!==old);dispose(old);select(null);save();}
+  const groups={ 'ee-nature':['Tree','Bush','Flower'],'ee-buildings':['House','Fence','Lamp'],'ee-props':['Rock','Crystal','Ruin']};
+  Object.entries(groups).forEach(([id,names])=>names.forEach(n=>{const b=document.createElement('button');b.type='button';b.dataset.asset=n;b.innerHTML='<i>◇</i>'+n;b.onclick=()=>{asset=n;panel.querySelectorAll('[data-asset]').forEach(x=>x.classList.toggle('active',x===b));setTool('place');};$('##'+id);panel.querySelector('#'+id).append(b);}));
+  panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tool){setTool(b.dataset.tool);return;}switch(b.dataset.cmd){case'close':setEditing(false);break;case'save':save();showToast('SCENE SAVED ON THIS DEVICE');break;case'export':exportScene();break;case'undo':undo();break;case'new':setTool('place');break;case'import':$('#ee-import-file').click();break;case'clear':if(confirm('Delete all custom objects in every Astra area?')){remember();objects.forEach(dispose);objects=[];select(null);save();}break;}});
+  $('#ee-import-file').onchange=async e=>{const f=e.target.files?.[0];if(f){if(!load(await f.text()))alert('Invalid Emberbound scene file.');e.target.value='';}};
+  open.onclick=()=>setEditing(true);
+  const saved=(()=>{try{return localStorage.getItem(KEY);}catch{return null;}})();if(saved)load(saved);
+  else{try{const legacy=JSON.parse(localStorage.getItem('emberbound-map')||'null');if(Array.isArray(legacy))load(JSON.stringify(legacy.map((o,i)=>({id:String(i+1),name:o.k,kind:o.k,area:o.a,x:o.x,y:0,z:o.z,ry:o.r||0}))));}catch{}}
+  function down(e){if(!editing||e.target!==renderer.domElement)return;e.preventDefault();e.stopImmediatePropagation();const p=worldPoint(e.clientX,e.clientY);if(!p)return;if(tool==='place'){add(asset,p);return;}if(tool==='select'){ray.setFromCamera(new THREE.Vector2((e.clientX-renderer.domElement.getBoundingClientRect().left)/renderer.domElement.clientWidth*2-1,1-(e.clientY-renderer.domElement.getBoundingClientRect().top)/renderer.domElement.clientHeight*2),camera);const meshes=[];objects.filter(o=>o.area===state.area).forEach(o=>o.group.traverse(c=>{if(c.isMesh)meshes.push(c);}));const hit=ray.intersectObjects(meshes,false)[0];let found=null;if(hit){for(let n=hit.object;n;n=n.parent){found=objects.find(o=>o.group===n);if(found)break;}}select(found);return;}if(selected&&selected.area===state.area){remember();drag={id:e.pointerId,x:e.clientX,origin:p,px:selected.group.position.x,pz:selected.group.position.z};}}
+  function move(e){if(!editing||!drag||drag.id!==e.pointerId)return;const p=worldPoint(e.clientX,e.clientY);if(!p)return;if(tool==='move'){selected.group.position.x=drag.px+p.x-drag.origin.x;selected.group.position.z=drag.pz+p.z-drag.origin.z;}else if(tool==='rotate'){selected.group.rotation.y+=(e.clientX-drag.x)*.012;drag.x=e.clientX;}else if(tool==='scale'){const s=THREE.MathUtils.clamp(selected.group.scale.x+(e.clientX-drag.x)*.01,.2,6);selected.group.scale.setScalar(s);drag.x=e.clientX;}boxHelper.setFromObject(selected.group);inspector();}
+  function up(e){if(drag&&drag.id===e.pointerId){drag=null;save();}}
+  window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
+  window.addEventListener('keydown',e=>{if(!editing)return;if(e.key==='Escape')setEditing(false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}if(e.key==='Delete')removeSelected();});
+  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';},250);
 }
-
-if (renderer) initEditor();
+if(renderer)initEditor();
