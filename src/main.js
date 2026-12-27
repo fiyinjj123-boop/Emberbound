@@ -581,41 +581,97 @@ function animateCreature(creature, now, delta, battle = false) {
 }
 
 function buildHouse(x,z,wallColor,roofColor,isShop) {
-  const h=new THREE.Group();h.position.set(x,0,z);worldRoot.add(h);
-  const wood=mat(0x684632,0.88),glass=mat(0x82c9d7,0.28,{metalness:0.08,emissive:0x17323b,emissiveIntensity:0.16});
-  box(h,[0,0.18,0],[2.62,0.38,2.22],0x82776a);
-  box(h,[0,0.98,0],[2.38,1.48,2.02],wallColor);
-  for(const side of [-1,1])box(h,[side*1.04,1,-1.025],[0.09,1.42,0.07],0xc8b99c);
-  const ra=box(h,[-0.59,2.03,0],[1.52,0.16,2.38],roofColor);ra.rotation.z=-0.48;
-  const rb=box(h,[0.59,2.03,0],[1.52,0.16,2.38],roofColor);rb.rotation.z=0.48;
-  box(h,[0,2.39,0],[0.18,0.18,2.45],0x493b35);
-  box(h,[0,0.62,-1.04],[0.52,0.98,0.11],0x704532);
-  for(const wx of [-0.76,0.76]){
-    box(h,[wx,1.18,-1.055],[0.48,0.53,0.075],0x684632);
-    box(h,[wx,1.18,-1.101],[0.37,0.42,0.025],glass);
-    box(h,[wx,1.18,-1.12],[0.035,0.48,0.025],0xf1dfbd);
-    box(h,[wx,1.18,-1.12],[0.42,0.035,0.025],0xf1dfbd);
+  const h=new THREE.Group(); h.position.set(x,0,z); worldRoot.add(h);
+  const plaster=mat(wallColor,0.96), timber=mat(0x49372b,0.92), stone=mat(0x77746b,0.98);
+  const roof=mat(roofColor,0.86), roofDark=mat(new THREE.Color(roofColor).multiplyScalar(0.72),0.9);
+  const glass=mat(0x8fc9d5,0.2,{metalness:0.12,emissive:0x18333b,emissiveIntensity:0.12});
+  // Uneven stone plinth and lime-plastered walls.
+  box(h,[0,0.23,0],[2.9,0.48,2.55],stone);
+  box(h,[0,1.13,0],[2.62,1.55,2.28],wallColor,{roughness:0.98});
+  for(let side of [-1,1]) {
+    box(h,[side*1.29,1.12,-1.16],[0.12,1.6,0.12],timber);
+    box(h,[side*1.29,1.12,1.16],[0.12,1.6,0.12],timber);
   }
-  if(isShop){box(h,[0,2.55,-1.08],[1.78,0.34,0.16],0xffcd6d);box(h,[0,2.31,-1.12],[1.9,0.16,0.17],0x914338);for(let n=-2;n<=2;n++)box(h,[n*0.29,2.31,-1.22],[0.11,0.17,0.025],0xf6d495);}
-  else box(h,[0,2.24,-1.08],[1.3,0.12,0.1],0xe9dac0);
-  box(h,[0,0.16,-1.35],[0.92,0.22,0.48],0x9a8b79);
-  for(const side of [-1,1]){mesh(new THREE.CylinderGeometry(0.12,0.16,0.22,10),mat(0x9a6048),h,[side*1.02,0.3,-1.35]);sphere(h,[side*1.02,0.55,-1.35],[0.2,0.22,0.2],0x659b58);sphere(h,[side*1.08,0.66,-1.32],[0.09,0.1,0.09],0xe6a66c);}
-  sphere(h,[1.15,1.47,-1.1],[0.1,0.14,0.08],0xffb94f,{emissive:0xff8e31,emissiveIntensity:0.8});
+  box(h,[0,1.88,-1.18],[2.72,0.13,0.12],timber);
+  // Pitched roof planes with individually raised clay/slate courses.
+  const left=box(h,[-0.67,2.04,0],[1.76,0.17,2.72],roof); left.rotation.z=-0.47;
+  const right=box(h,[0.67,2.04,0],[1.76,0.17,2.72],roof); right.rotation.z=0.47;
+  for(let side of [-1,1]) for(let row=0;row<7;row++) {
+    const zTile=-1.18+row*0.39;
+    for(let col=0;col<3;col++) {
+      const xx=side*(0.16+col*0.43);
+      const tile=box(h,[xx,2.11+Math.abs(xx)*0.49,zTile],[0.39,0.045,0.34],(row+col)%3===0?roofDark:roof);
+      tile.rotation.z=side*0.47;
+    }
+  }
+  box(h,[0,2.53,0],[0.2,0.2,2.78],timber);
+  // Chimney, cap and subtle smoke-darkened top.
+  box(h,[-0.78,2.58,0.58],[0.42,1.02,0.48],0x806f61);
+  box(h,[-0.78,3.12,0.58],[0.56,0.13,0.62],0x51483f);
+  // Recessed door, threshold, handle and canopy.
+  box(h,[0,0.89,-1.17],[0.62,1.15,0.11],timber);
+  box(h,[0,0.88,-1.24],[0.49,1.02,0.045],0x80513a);
+  sphere(h,[0.19,0.9,-1.28],[0.045,0.055,0.035],0xd5b56c,{metalness:0.65,roughness:0.3});
+  box(h,[0,0.31,-1.43],[0.95,0.16,0.58],stone);
+  for(const wx of [-0.86,0.86]) {
+    box(h,[wx,1.35,-1.2],[0.62,0.72,0.12],timber);
+    box(h,[wx,1.35,-1.27],[0.49,0.58,0.035],glass);
+    box(h,[wx,1.35,-1.3],[0.045,0.62,0.035],0xe4d7bd);
+    box(h,[wx,1.35,-1.3],[0.54,0.045,0.035],0xe4d7bd);
+    box(h,[wx,1.74,-1.31],[0.72,0.1,0.18],0x9b7652);
+    box(h,[wx,0.94,-1.31],[0.72,0.1,0.18],0x9b7652);
+  }
+  // Rain gutters and downpipes.
+  for(const side of [-1,1]) {
+    const gutter=mesh(new THREE.CylinderGeometry(0.045,0.045,2.7,8),mat(0x4d5554,0.48,{metalness:0.55}),h,[side*1.38,1.93,0]);
+    gutter.rotation.x=Math.PI/2;
+    mesh(new THREE.CylinderGeometry(0.035,0.035,2.1,8),mat(0x555c58,0.5,{metalness:0.55}),h,[side*1.35,1.1,-1.25]);
+  }
+  if(isShop) {
+    box(h,[0,2.58,-1.28],[1.95,0.42,0.15],0xffd17b);
+    box(h,[0,2.31,-1.4],[2.05,0.15,0.38],0x8d4938);
+    for(let n=-3;n<=3;n++)box(h,[n*0.145,2.31,-1.52],[0.09,0.16,0.035],n%2?0xf5dfb2:0xb94f3e);
+  }
+  for(const side of [-1,1]) {
+    const pot=mesh(new THREE.CylinderGeometry(0.15,0.19,0.27,12),mat(0x9c614b),h,[side*1.1,0.31,-1.48]);
+    sphere(h,[side*1.1,0.58,-1.48],[0.22,0.28,0.22],0x568c52);
+    for(let k=0;k<3;k++)sphere(h,[side*1.1+(k-1)*0.12,0.72,-1.48],[0.09,0.11,0.09],[0xe6a66c,0xf0d17b,0xd78da0][k]);
+  }
+  sphere(h,[1.38,1.72,-1.27],[0.09,0.12,0.07],0xffb94f,{emissive:0xff8e31,emissiveIntensity:0.65});
 }
-function buildTree(x, z, scale = 1) {
-  const tree = new THREE.Group(); tree.position.set(x, 0, z); tree.scale.setScalar(scale); worldRoot.add(tree);
-  const bark = mat(0x684832, 0.98), barkLight = mat(0x8b6241, 0.96);
-  const dark = mat(state.area === 1 ? 0x244f3d : 0x356447, 0.96);
-  const mid = mat(state.area === 1 ? 0x347653 : 0x4f8954, 0.94);
-  const light = mat(state.area === 1 ? 0x57945d : 0x78a95d, 0.92);
-  mesh(new THREE.CylinderGeometry(0.16, 0.25, 1.55, 9), bark, tree, [0,0.78,0]);
-  for (const side of [-1,1]) { const branch=mesh(new THREE.CylinderGeometry(0.05,0.1,0.85,7),barkLight,tree,[side*0.28,1.42,0]); branch.rotation.z=side*-0.72; }
-  for (const [p,sc,m] of [
-    [[0,1.83,0],[0.72,0.65,0.68],dark],[[-0.42,1.76,0.03],[0.52,0.48,0.55],mid],
-    [[0.42,1.82,0.02],[0.55,0.5,0.56],mid],[[0,2.28,0.02],[0.55,0.56,0.55],light],
-    [[-0.18,2.1,-0.36],[0.38,0.36,0.36],mid],[[0.3,2.06,0.34],[0.4,0.38,0.4],light]
-  ]) sphere(tree,p,sc,m,{roughness:0.96});
-  for(let i=0;i<4;i++){const a=i*Math.PI/2,r=mesh(new THREE.CylinderGeometry(0.03,0.11,0.45,6),bark,tree,[Math.cos(a)*0.2,0.12,Math.sin(a)*0.2]);r.rotation.z=Math.cos(a)*0.8;r.rotation.x=Math.sin(a)*0.8;}
+function buildTree(x,z,scale=1) {
+  const tree=new THREE.Group(); tree.position.set(x,0,z); tree.scale.setScalar(scale); worldRoot.add(tree);
+  const bark=mat(state.area===1?0x493629:0x5a402e,0.98), barkLight=mat(0x806044,0.96);
+  const leafPalette=state.area===1?[0x173f32,0x245b3e,0x34784a,0x4d8c52]:[0x31583a,0x477447,0x5d8b4e,0x78a65c];
+  // Slightly irregular trunk with visible taper and exposed roots.
+  const trunk=mesh(new THREE.CylinderGeometry(0.19,0.34,2.55,11,4),bark,tree,[0,1.25,0]);
+  trunk.rotation.z=0.025;
+  for(let i=0;i<5;i++) {
+    const a=i*Math.PI*2/5+0.3;
+    const root=mesh(new THREE.CylinderGeometry(0.035,0.15,0.82,7),bark,tree,[Math.cos(a)*0.34,0.16,Math.sin(a)*0.34]);
+    root.rotation.z=Math.cos(a)*0.78; root.rotation.x=Math.sin(a)*0.78;
+  }
+  // Branches extend beyond the canopy so the silhouette reads as a real tree.
+  for(let i=0;i<5;i++) {
+    const a=i*Math.PI*2/5+0.5, len=0.95+(i%2)*0.22;
+    const branch=mesh(new THREE.CylinderGeometry(0.045,0.105,len,8),barkLight,tree,[Math.cos(a)*0.48,1.92,Math.sin(a)*0.48]);
+    branch.rotation.z=-Math.cos(a)*0.72; branch.rotation.x=Math.sin(a)*0.72;
+  }
+  const rng=seeded(Math.round((x+50)*913+(z+50)*317+state.area*71));
+  // Overlapping, irregular high-detail foliage clusters; varied scale avoids a lollipop shape.
+  for(let i=0;i<19;i++) {
+    const a=rng()*Math.PI*2, r=Math.sqrt(rng())*1.15;
+    const y=2.25+rng()*1.75, size=0.48+rng()*0.43;
+    const leaf=mesh(new THREE.IcosahedronGeometry(1,1),mat(leafPalette[Math.floor(rng()*leafPalette.length)],0.96),tree,
+      [Math.cos(a)*r,y,Math.sin(a)*r],[size*1.12,size*(0.82+rng()*0.34),size]);
+    leaf.rotation.set(rng()*0.6,rng()*Math.PI,rng()*0.5);
+  }
+  // A few hanging leaf tips and small twigs break up the canopy edge.
+  for(let i=0;i<7;i++) {
+    const a=rng()*Math.PI*2,r=0.75+rng()*0.55;
+    const twig=mesh(new THREE.CylinderGeometry(0.012,0.025,0.48,5),barkLight,tree,[Math.cos(a)*r,2.3+rng()*0.5,Math.sin(a)*r]);
+    twig.rotation.z=Math.cos(a)*0.7; twig.rotation.x=Math.sin(a)*0.7;
+  }
   return tree;
 }
 function buildWildGrass(x, z, seed) {
