@@ -61,7 +61,7 @@ export function setupAvatarCatalog({getProfile,getCoins=()=>0,onPurchase=()=>tru
       <header class="avatar-head"><div><div class="card-kicker">✦ WAYFARER WORKSHOP · AVATAR MARKETPLACE</div><h2 id="avatar-title">Avatar workshop</h2><p>Drag an item onto your avatar, or select it and press Equip. </p></div><button class="avatar-close" aria-label="Close">×</button></header>
       <div class="avatar-layout"><aside class="avatar-preview"><div class="avatar-drop-hint">DROP A PART HERE TO EQUIP IT</div><small>YOUR ASTRA AVATAR · DRAG TO ROTATE</small></aside>
       <div><nav class="avatar-tabs" aria-label="Avatar categories"></nav><div class="avatar-tools"><input class="avatar-search" placeholder="Search catalog..." aria-label="Search catalog"><select class="avatar-sort" aria-label="Sort items"><option value="default">Featured</option><option value="az">A to Z</option><option value="rarity">Rarity</option></select></div><div class="avatar-items"></div>
-      <div class="avatar-presets" hidden></div>
+
       <footer class="avatar-footer"><span class="avatar-status">Choose or drag an item to your avatar</span><button class="avatar-wear">EQUIP ITEM</button></footer></div></div>
     </div>`;
   document.querySelector('#game')?.append(overlay);
