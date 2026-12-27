@@ -1548,12 +1548,20 @@ renderer?.domElement.addEventListener('pointerdown', (event) => {
     } catch { beginDragFallback(); }
   }
 });
-// Drag on the world to look around (finger or left mouse button).
+// Mouse: click to hide and lock the cursor. Touch: drag to look around.
 if (renderer) renderer.domElement.style.touchAction = 'none';
 renderer?.domElement.addEventListener('pointerdown', (event) => {
   if (event.button !== 0 || pointerLook || document.pointerLockElement === renderer.domElement) return;
-  pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  renderer.domElement.setPointerCapture(event.pointerId);
+  const beginDrag = () => {
+    pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    try { renderer.domElement.setPointerCapture(event.pointerId); } catch {}
+  };
+  if (event.pointerType !== 'mouse') return beginDrag();
+  try {
+    const request = renderer.domElement.requestPointerLock?.();
+    if (!request) beginDrag();
+    else request.catch?.(beginDrag);
+  } catch { beginDrag(); }
 });
 renderer?.domElement.addEventListener('pointermove', (event) => {
   if (document.pointerLockElement === renderer.domElement) {
