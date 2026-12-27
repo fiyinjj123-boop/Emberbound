@@ -180,9 +180,7 @@ function loadBiomeTextures() {
   loader.load(`${import.meta.env.BASE_URL}textures/${name}-albedo.jpg`, texture => {
     configure(texture, true); pair.map = texture; applyBiomeTexture(area, pair);
   });
-  loader.load(`${import.meta.env.BASE_URL}textures/${name}-bump.png`, texture => {
-    configure(texture); pair.bumpMap = texture; applyBiomeTexture(area, pair);
-  });
+  // Skip bump maps on mobile: albedo alone keeps the world readable with less memory and bandwidth.
 }
 
 function applyBiomeTexture(area, pair) {
@@ -190,7 +188,7 @@ function applyBiomeTexture(area, pair) {
   const floor = worldRoot?.children.find(object => object.userData.terrainArea === area);
   if (!floor) return;
   floor.material.map = pair.map ?? null;
-  floor.material.bumpMap = pair.bumpMap ?? null;
+  floor.material.bumpMap = null;
   floor.material.bumpScale = 0.075;
   floor.material.needsUpdate = true;
 }
