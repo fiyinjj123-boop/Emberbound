@@ -109,7 +109,7 @@ const state = {
 
 const keyDown = new Set();
 const pressed = new Set();
-const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };
+const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false, sprint: false };
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 let renderer;
 try {
@@ -1499,7 +1499,7 @@ function updateActors(delta) {
     return velocity.length();
   };
   const old1 = new THREE.Vector3();
-  const moving1 = applyMove(p1Input, state.player, state.velocity, 4.25, old1, playerOne);
+  const sprinting = !state.battle && (keyDown.has('shift') || touchState.sprint);\n  const moving1 = applyMove(p1Input, state.player, state.velocity, sprinting ? 7.2 : 4.25, old1, playerOne);
   syncCompanion();
   let moving2 = 0;
   if (onlineSession.peerPresent && onlineSession.peerTarget) {
@@ -1541,7 +1541,7 @@ function updateActors(delta) {
 
 function animateAdventurer(actor, position, speed, phase, delta) {
   const playerIndex = actor === playerTwo ? 1 : 0;
-  const crouching = playerIndex === 0 ? (keyDown.has('shift') || touchState.crouch) : state.crouch2;
+  const crouching = playerIndex === 0 ? (keyDown.has('control') || touchState.crouch) : state.crouch2;
   const jumpY = state.jumpY[playerIndex], motion = actor.animation;
   const airborne = jumpY > 0.05;
   if (motion.airborne && !airborne) motion.landing = 1;
@@ -2164,6 +2164,13 @@ document.querySelector('[data-mobile="jump"]').addEventListener('pointerdown', (
 const crouchButton = document.querySelector('[data-mobile="crouch"]');
 crouchButton.addEventListener('pointerdown', (event) => { event.preventDefault(); touchState.crouch = true; crouchButton.setPointerCapture(event.pointerId); });
 for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) crouchButton.addEventListener(eventName, () => { touchState.crouch = false; });
+const sprintButton = document.querySelector('[data-mobile="sprint"]');
+if(sprintButton){
+  const stopSprint=()=>{touchState.sprint=false;sprintButton.classList.remove('pressed');};
+  sprintButton.addEventListener('pointerdown',event=>{event.preventDefault();event.stopPropagation();touchState.sprint=true;sprintButton.classList.add('pressed');try{sprintButton.setPointerCapture(event.pointerId);}catch{}});
+  for(const eventName of ['pointerup','pointercancel','lostpointercapture'])sprintButton.addEventListener(eventName,stopSprint);
+  window.addEventListener('blur',stopSprint);
+}
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
