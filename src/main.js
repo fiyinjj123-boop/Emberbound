@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
@@ -121,6 +122,7 @@ try {
 }
 
 let playerEditorActive = false;
+let playerEditData = (()=>{try{return JSON.parse(localStorage.getItem('emberbound-player-model-edits')||'{}')}catch{return {}}})();
 let scene, worldRoot, actorRoot, playerOne, playerTwo, companion, companionTail, companionEars = [], questCreature, battleCreature, waterMesh, portalMesh, returnPortalMesh;
 let hemiLight, sunLight, fillLight, cloudRoot, dayNightClock = 0;
 let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, audioContext;
@@ -1823,75 +1825,56 @@ function doBattleAction(action, moveIndex = 0) {
 }
 
 function readTrainerCustomization() { return trainerProfile; }
+function applyPlayerModelEdits(root) {
+  const visit=(obj,path='0')=>{
+    obj.userData.pePath=path;const edit=playerEditData[path];
+    if(edit){if(edit.position)obj.position.fromArray(edit.position);if(edit.rotation)obj.rotation.set(...edit.rotation);if(edit.scale)obj.scale.fromArray(edit.scale);if(typeof edit.visible==='boolean')obj.visible=edit.visible;if(edit.color&&obj.material?.color)obj.material.color.set(edit.color);if(typeof edit.roughness==='number'&&obj.material)obj.material.roughness=edit.roughness;if(typeof edit.metalness==='number'&&obj.material)obj.material.metalness=edit.metalness;}
+    obj.children.forEach((child,i)=>visit(child,path+'.'+i));
+  };visit(root);
+}
 function refreshTrainerPreview() {
-  readTrainerCustomization();
-  if (!playerOne) return;
-  const old=playerOne.root, pos=state.player.clone(); old.removeFromParent(); disposeGroup(old);
-  playerOne=makeAdventurer(0x45678f,0xc95032,trainerProfile); playerOne.root.position.copy(pos); actorRoot.add(playerOne.root);
+  readTrainerCustomization();if(!playerOne)return;
+  const old=playerOne.root,pos=state.player.clone();old.removeFromParent();disposeGroup(old);
+  playerOne=makeAdventurer(0x45678f,0xc95032,trainerProfile);applyPlayerModelEdits(playerOne.root);playerOne.root.position.copy(pos);actorRoot.add(playerOne.root);
 }
 
+
 function initPlayerEditor() {
-  const button=document.createElement('button');
-  button.id='player-editor-button';button.className='online-button';button.textContent='PLAYER';button.title='Customize your 3D player';
-  const top=$('.top-actions');if(top)top.insertBefore(button,$('#editor-button')||$('#sound-toggle'));
-  const panel=document.createElement('section');panel.id='player-editor';panel.hidden=true;
-  panel.innerHTML=`
-    <header class="pe-top"><div><b>PLAYER WORKSHOP</b><small>3D CHARACTER STUDIO</small></div><div class="pe-actions"><span id="pe-status">LIVE PREVIEW</span><button id="pe-reset">RESET</button><button id="pe-done">SAVE & CLOSE ×</button></div></header>
-    <div class="pe-stage"><div class="pe-stage-title">CHARACTER PREVIEW <span>DRAG TO ROTATE · SCROLL TO ZOOM</span></div><div class="pe-hint">Your changes update the in-game character</div></div>
-    <aside class="pe-controls"><div class="pe-kicker">IDENTITY</div><label>PLAYER NAME<input id="pe-name" maxlength="16" value="WAYFARER"></label><div class="pe-kicker">APPEARANCE</div><label>JACKET COLOR<input id="pe-outfit" type="color" value="#e26c45"></label><label>SKIN TONE<input id="pe-skin" type="color" value="#f1c49a"></label><label>HAIRSTYLE<select id="pe-hair"><option value="swept">Swept</option><option value="spiky">Spiky</option><option value="long">Long</option></select></label><div class="pe-tip">Tip: rotate the model to inspect your character from every angle.</div></aside>`;
-  document.body.append(panel);
-  const style=document.createElement('style');style.textContent=`
-    #player-editor{position:fixed;z-index:10020;inset:12px;display:grid;grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:58px minmax(0,1fr);gap:1px;overflow:hidden;border:1px solid #657987;border-radius:16px;background:#182832;color:#f2eee5;box-shadow:0 24px 100px #000c;font:12px/1.45 Inter,system-ui,sans-serif}
-    #player-editor[hidden]{display:none}.pe-top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#1c2d38;border-bottom:1px solid #425765}.pe-top b,.pe-top small{display:block;letter-spacing:.14em}.pe-top b{font-size:12px}.pe-top small{margin-top:3px;color:#9bb0b9;font-size:9px}.pe-actions{display:flex;align-items:center;gap:9px}.pe-actions span{color:#a8d6b7;font-size:9px;letter-spacing:.1em}.pe-actions button{padding:9px 12px;border:1px solid #617783;border-radius:7px;background:#2c414e;color:#fff;font-size:10px;cursor:pointer}.pe-actions #pe-done{background:#a85d3f;border-color:#d38d69}.pe-stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#607b82 0,#314d58 48%,#1a2b36 100%);touch-action:none}.pe-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}.pe-stage-title{position:absolute;z-index:2;top:16px;left:18px;right:18px;display:flex;justify-content:space-between;color:#f6e9d5;font-size:10px;letter-spacing:.13em;pointer-events:none;text-shadow:0 2px 8px #000}.pe-stage-title span{color:#c5d3d3;font-size:9px}.pe-hint{position:absolute;z-index:2;bottom:16px;left:18px;padding:7px 10px;border:1px solid #ffffff35;border-radius:6px;background:#10212a99;color:#dbe8e6;font-size:10px;pointer-events:none}.pe-controls{grid-column:2;grid-row:2;overflow:auto;padding:22px 18px;background:#1b2b35;border-left:1px solid #40535e}.pe-kicker{margin:3px 0 15px;color:#e4b987;font-size:10px;font-weight:800;letter-spacing:.16em}.pe-controls label{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;color:#c3d0d2;font-size:10px;letter-spacing:.08em}.pe-controls input:not([type=color]),.pe-controls select{width:100%;padding:10px;border:1px solid #536a76;border-radius:7px;background:#12232c;color:#f4f0e7;font:12px inherit}.pe-controls input[type=color]{width:100%;height:42px;padding:4px;border:1px solid #536a76;border-radius:7px;background:#12232c}.pe-tip{margin-top:28px;padding:12px;border-left:2px solid #d18a5b;background:#263b45;color:#aebfc1;font-size:10px;line-height:1.6}
-    @media(max-width:650px){#player-editor{inset:0;border-radius:0;grid-template-columns:minmax(0,1fr) 142px;grid-template-rows:52px minmax(0,1fr)}.pe-top{padding:0 8px}.pe-top b{font-size:9px}.pe-top small{font-size:7px}.pe-actions{gap:4px}.pe-actions span{display:none}.pe-actions button{padding:8px 6px;font-size:8px}.pe-controls{padding:15px 9px}.pe-stage-title{left:9px;right:9px;top:10px;font-size:8px}.pe-stage-title span{font-size:7px}.pe-hint{left:8px;bottom:8px;font-size:8px}}
-    @media(max-width:390px){#player-editor{grid-template-columns:minmax(0,1fr) 120px}.pe-controls{padding:12px 7px}.pe-controls label{font-size:8px}}
-  `;document.head.append(style);
-  const stage=panel.querySelector('.pe-stage'),done=panel.querySelector('#pe-done');
-  let saved=null,drag=null,yaw=0.35,distance=7.2;
-  const previewTarget=new THREE.Vector3(0,1.05,0);
-  function apply(){
-    trainerProfile={...trainerProfile,name:panel.querySelector('#pe-name').value.trim()||'WAYFARER',outfit:panel.querySelector('#pe-outfit').value,skin:panel.querySelector('#pe-skin').value,hair:panel.querySelector('#pe-hair').value};
-    refreshTrainerPreview();playerOne.root.position.set(0,0,0);playerOne.root.rotation.y=yaw;
-    panel.querySelector('#pe-status').textContent='LIVE PREVIEW · UPDATED';
-    saveGame();
-  }
-  function open(){
-    if(playerEditorActive)return;
-    if(document.pointerLockElement)document.exitPointerLock();
-    saved={parent:renderer.domElement.parentElement,world:worldRoot.visible,actors:actorRoot.visible,children:actorRoot.children.map(o=>[o,o.visible]),background:scene.background.clone(),fog:scene.fog?.color.clone(),camera:camera.position.clone(),yaw:state.yaw,pitch:state.pitch,distance:state.distance,player:state.player.clone(),player2:state.player2.clone()};
-    playerEditorActive=true;panel.hidden=false;button.classList.add('editor-active');
-    worldRoot.visible=false;actorRoot.visible=true;
-    actorRoot.children.forEach(o=>o.visible=o===playerOne.root);
-    playerOne.root.position.set(0,0,0);playerOne.root.rotation.y=yaw;
-    scene.background=new THREE.Color(0x263b48);if(scene.fog)scene.fog.color.set(0x263b48);
-    renderer.domElement.style.cursor='grab';stage.appendChild(renderer.domElement);
-    panel.querySelector('#pe-name').value=trainerProfile.name||'WAYFARER';
-    panel.querySelector('#pe-outfit').value=trainerProfile.outfit||'#e26c45';
-    panel.querySelector('#pe-skin').value=trainerProfile.skin||'#f1c49a';
-    panel.querySelector('#pe-hair').value=trainerProfile.hair||'swept';
-    yaw=0.35;distance=7.2;camera.position.set(4.4,3.0,6.1);camera.lookAt(previewTarget);resize();
-  }
-  function resize(){const r=stage.getBoundingClientRect();if(!panel.hidden&&r.width&&r.height){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}}
-  function close(){
-    if(!playerEditorActive)return;
-    playerEditorActive=false;panel.hidden=true;button.classList.remove('editor-active');
-    renderer.domElement.style.cursor='';saved.parent?.appendChild(renderer.domElement);
-    worldRoot.visible=saved.world;actorRoot.visible=saved.actors;
-    saved.children.forEach(([o,v])=>{if(o.parent===actorRoot)o.visible=v;});
-    scene.background=saved.background;if(scene.fog&&saved.fog)scene.fog.color.copy(saved.fog);
-    state.player.copy(saved.player);state.player2.copy(saved.player2);state.yaw=saved.yaw;state.pitch=saved.pitch;state.distance=saved.distance;
-    playerOne.root.position.copy(state.player);resizeGameCanvas();
-  }
-  function resizeGameCanvas(){const host=renderer.domElement.parentElement||sceneHost,r=host.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
-  button.onclick=open;done.onclick=()=>{saveGame();close();showToast('PLAYER APPEARANCE SAVED');};
-  panel.querySelector('#pe-reset').onclick=()=>{panel.querySelector('#pe-name').value='WAYFARER';panel.querySelector('#pe-outfit').value='#e26c45';panel.querySelector('#pe-skin').value='#f1c49a';panel.querySelector('#pe-hair').value='swept';apply();};
-  ['#pe-name','#pe-outfit','#pe-skin','#pe-hair'].forEach(sel=>panel.querySelector(sel).addEventListener('input',apply));
-  stage.addEventListener('pointerdown',e=>{if(!playerEditorActive)return;drag={x:e.clientX,y:e.clientY};stage.setPointerCapture(e.pointerId);renderer.domElement.style.cursor='grabbing';});
-  stage.addEventListener('pointermove',e=>{if(!drag||!playerEditorActive)return;yaw+=(e.clientX-drag.x)*.012;drag={x:e.clientX,y:e.clientY};playerOne.root.rotation.y=yaw;});
-  stage.addEventListener('pointerup',()=>{drag=null;if(playerEditorActive)renderer.domElement.style.cursor='grab';});
-  stage.addEventListener('pointercancel',()=>{drag=null;});
-  stage.addEventListener('wheel',e=>{if(!playerEditorActive)return;e.preventDefault();distance=THREE.MathUtils.clamp(distance+e.deltaY*.008,4.2,11);const a=yaw;camera.position.set(Math.sin(a)*distance*.72,2.0+distance*.18,Math.cos(a)*distance*.72);camera.lookAt(previewTarget);},{passive:false});
-  new ResizeObserver(resize).observe(stage);
+ const button=document.createElement('button');button.id='player-editor-button';button.className='online-button';button.textContent='3D PLAYER EDITOR';
+ const top=$('.top-actions');if(top)top.insertBefore(button,$('#editor-button')||$('#sound-toggle'));
+ const panel=document.createElement('section');panel.id='player-editor';panel.hidden=true;
+ panel.innerHTML='<header class="p3-head"><div class="p3-brand"><b>◇ EMBERBOUND PLAYER STUDIO</b><small>3D MODEL EDITOR · PLAYER.SCENE</small></div><div class="p3-actions"><span id="p3-status">LIVE PLAYER MODEL</span><button id="p3-save">SAVE</button><button id="p3-export">EXPORT GLB</button><button id="p3-close">DONE ×</button></div></header><nav class="p3-toolbar"><button data-tool="select" class="active">↖ SELECT</button><button data-tool="move">✥ MOVE</button><button data-tool="rotate">⟳ ROTATE</button><button data-tool="scale">□ SCALE</button><span>SELECT PARTS · EDIT TRANSFORMS · CHANGE MATERIALS</span><button id="p3-frame">FRAME</button></nav><div class="p3-work"><aside class="p3-side"><b>SCENE HIERARCHY</b><div id="p3-tree"></div></aside><main class="p3-view"><div class="p3-overlay">3D VIEWPORT <span id="p3-selected">PLAYER</span></div><div class="p3-help">Drag to orbit · scroll to zoom · click a part to select</div></main><aside class="p3-side p3-inspector"><div class="p3-tabs"><button class="active" data-tab="object">OBJECT</button><button data-tab="material">MATERIAL</button></div><div id="p3-properties">Select an object to inspect it.</div></aside></div><footer class="p3-foot"><span>● LIVE PLAYER MODEL</span><span id="p3-count">0 OBJECTS</span><span>LOCAL PROJECT</span></footer>';
+ document.body.append(panel);
+ const style=document.createElement('style');style.textContent=
+ "#player-editor{position:fixed;z-index:10020;inset:8px;display:grid;grid-template-rows:58px 42px minmax(0,1fr) 28px;overflow:hidden;border:1px solid #526875;border-radius:9px;background:#111a21;color:#e5ecee;box-shadow:0 24px 100px #000c;font:11px/1.4 Inter,system-ui,sans-serif}"+
+ "#player-editor[hidden]{display:none}.p3-head{display:flex;align-items:center;justify-content:space-between;padding:0 15px;background:#1c2932;border-bottom:1px solid #3b4b55}.p3-brand b,.p3-brand small{display:block;letter-spacing:.13em}.p3-brand b{font-size:11px}.p3-brand small{margin-top:3px;color:#91a6af;font-size:8px}.p3-actions{display:flex;align-items:center;gap:6px}.p3-actions span{margin-right:8px;color:#9bcba9;font-size:8px}.p3-actions button,.p3-toolbar button{padding:8px 11px;border:1px solid #4b606c;border-radius:5px;background:#263742;color:#edf2f2;font-size:9px;font-weight:700;cursor:pointer}.p3-actions #p3-close{background:#9d573e}.p3-toolbar{display:flex;align-items:center;gap:5px;padding:0 10px;background:#202e38;border-bottom:1px solid #3b4d58}.p3-toolbar span{flex:1;padding-left:10px;color:#9eafb6;font-size:8px}.p3-toolbar button.active,.p3-tabs button.active{background:#a75b3f;border-color:#d68b67;color:#fff}.p3-work{display:grid;grid-template-columns:220px minmax(0,1fr) 270px;min-height:0;gap:1px;background:#3c4d57}.p3-side{min-width:0;overflow:auto;padding:11px;background:#18232b}.p3-side>b{display:block;padding:3px 0 12px;border-bottom:1px solid #3a4b55;color:#d9e2e4;font-size:9px;letter-spacing:.13em}.p3-tree-row{display:block;width:100%;padding:6px 5px;border:0;border-radius:4px;background:transparent;color:#cbd6da;text-align:left;font:10px inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p3-tree-row:hover{background:#293e49}.p3-tree-row.selected{background:#3a596a;color:#fff}.p3-tree-row .ico{color:#d4aa79;margin-right:7px}.p3-view{position:relative;min-width:0;min-height:280px;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#526d77,#293f4b 58%,#172630);touch-action:none}.p3-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}.p3-overlay,.p3-help{position:absolute;z-index:2;pointer-events:none;padding:7px 9px;border:1px solid #ffffff25;border-radius:4px;background:#101b22aa;color:#e2e9e9;font-size:8px;letter-spacing:.1em}.p3-overlay{top:10px;left:10px;right:10px}.p3-overlay span{float:right;color:#e2b789}.p3-help{bottom:10px;left:10px;color:#b9c8cc;letter-spacing:0}.p3-inspector{padding:0}.p3-tabs{display:flex}.p3-tabs button{flex:1;padding:11px;border:0;border-bottom:1px solid #40535d;background:#202f39;color:#9aabb2;font-size:9px;font-weight:800;cursor:pointer}.p3-props{padding:11px}.p3-sec{margin-bottom:12px;padding:10px;border:1px solid #3b4d58;border-radius:5px;background:#202e37}.p3-sec b{display:block;margin-bottom:9px;color:#e2bb8c;font-size:9px;letter-spacing:.12em}.p3-sec label{display:flex;flex-direction:column;gap:4px;margin:0 0 9px;color:#aebdc1;font-size:8px}.p3-sec input{width:100%;min-width:0;padding:6px;border:1px solid #4b606a;border-radius:4px;background:#111e26;color:#edf1f1;font:10px ui-monospace,monospace}.p3-triple{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.p3-sec input[type=color]{height:34px;padding:2px}.p3-sec input[type=range]{padding:0;accent-color:#d28b62}.p3-foot{display:flex;align-items:center;gap:18px;padding:0 12px;background:#1b2932;color:#91a4ad;font-size:8px;letter-spacing:.1em}.p3-foot span:first-child{color:#9ed2ad}.p3-foot span:last-child{margin-left:auto}"+
+ "@media(max-width:760px){#player-editor{inset:0;border-radius:0;grid-template-rows:50px 38px minmax(0,1fr) 24px}.p3-head{padding:0 6px}.p3-brand b{font-size:8px}.p3-brand small{font-size:6px}.p3-actions{gap:3px}.p3-actions span{display:none}.p3-actions button{padding:6px 5px;font-size:7px}.p3-toolbar{padding:0 4px}.p3-toolbar button{padding:6px 5px;font-size:7px}.p3-toolbar span{display:none}.p3-work{grid-template-columns:130px minmax(0,1fr) 155px}.p3-side{padding:6px}.p3-props{padding:5px}.p3-sec{padding:6px}}"+
+ "@media(max-width:520px){.p3-work{grid-template-columns:85px minmax(0,1fr) 125px}.p3-tree-row{padding:5px 1px;font-size:8px}.p3-sec{padding:5px}.p3-sec input{padding:4px 1px;font-size:8px}.p3-help{font-size:6px;left:4px;bottom:4px}}";
+ document.head.append(style);
+ const view=panel.querySelector('.p3-view'),tree=panel.querySelector('#p3-tree'),props=panel.querySelector('#p3-properties');
+ let saved=null,selected=null,tab='object',yaw=.35,distance=7.2,drag=null;
+ const target=new THREE.Vector3(0,1.05,0),ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
+ const name=o=>o.userData.peName||o.name||((o.isMesh?(o.geometry?.type||'Mesh').replace('Geometry',''):'Group'));
+ function persist(o){const p=o.userData.pePath||'0',d={position:o.position.toArray(),rotation:[o.rotation.x,o.rotation.y,o.rotation.z],scale:o.scale.toArray(),visible:o.visible};if(o.material?.color){d.color='#'+o.material.color.getHexString();d.roughness=o.material.roughness;d.metalness=o.material.metalness;}playerEditData[p]=d;}
+ function save(){if(playerOne)playerOne.root.traverse(persist);try{localStorage.setItem('emberbound-player-model-edits',JSON.stringify(playerEditData));panel.querySelector('#p3-status').textContent='SAVED ON THIS DEVICE';}catch{panel.querySelector('#p3-status').textContent='STORAGE FULL';}}
+ function buildTree(){tree.innerHTML='';let count=0;function add(o,depth){count++;const b=document.createElement('button');b.className='p3-tree-row'+(selected===o?' selected':'');b.style.paddingLeft=(5+depth*11)+'px';b.innerHTML='<span class="ico">'+(o.isMesh?'◇':'▣')+'</span>';b.append(document.createTextNode(name(o)));b.onclick=()=>select(o);tree.append(b);o.children.forEach(c=>add(c,depth+1));}if(playerOne)add(playerOne.root,0);panel.querySelector('#p3-count').textContent=count+' OBJECTS';}
+ function field(host,label,value,change,step){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');i.type='number';i.step=step||'.05';i.value=Number(value).toFixed(3);i.onchange=()=>{const n=Number(i.value);if(!Number.isFinite(n))return;change(n);persist(selected);save();};l.append(i);host.append(l);}
+ function inspect(){props.innerHTML='';if(!selected){props.textContent='Select a player part to inspect it.';return;}const wrap=document.createElement('div');wrap.className='p3-props';if(tab==='object'){const a=document.createElement('section');a.className='p3-sec';a.innerHTML='<b>OBJECT</b>';const n=document.createElement('input');n.value=name(selected);n.onchange=()=>{selected.userData.peName=n.value.trim();buildTree();};a.append(n);wrap.append(a);const sec=document.createElement('section');sec.className='p3-sec';sec.innerHTML='<b>TRANSFORM · LOCAL</b>';[['POSITION',selected.position],['ROTATION',selected.rotation],['SCALE',selected.scale]].forEach(([title,v])=>{const h=document.createElement('b');h.textContent=title;sec.append(h);const g=document.createElement('div');g.className='p3-triple';['x','y','z'].forEach(axis=>field(g,axis.toUpperCase(),v[axis],n=>{v[axis]=n;},'.05'));sec.append(g);});wrap.append(sec);const vis=document.createElement('section');vis.className='p3-sec';vis.innerHTML='<b>VISIBILITY</b>';const toggle=document.createElement('button');toggle.textContent=selected.visible?'HIDE OBJECT':'SHOW OBJECT';toggle.onclick=()=>{selected.visible=!selected.visible;persist(selected);save();buildTree();inspect();};vis.append(toggle);wrap.append(vis);}else{const m=selected.material;if(!m?.color){props.textContent='No editable material on this object.';return;}const sec=document.createElement('section');sec.className='p3-sec';sec.innerHTML='<b>MATERIAL</b>';const l=document.createElement('label');l.textContent='BASE COLOR';const color=document.createElement('input');color.type='color';color.value='#'+m.color.getHexString();color.oninput=()=>{m.color.set(color.value);persist(selected);save();};l.append(color);sec.append(l);[['ROUGHNESS','roughness'],['METALNESS','metalness']].forEach(([label,key])=>{const x=document.createElement('label');x.textContent=label;const i=document.createElement('input');i.type='range';i.min=0;i.max=1;i.step=.01;i.value=m[key]??0;i.oninput=()=>{m[key]=Number(i.value);persist(selected);save();};x.append(i);sec.append(x);});wrap.append(sec);}props.append(wrap);}
+ function select(o){selected=o;panel.querySelector('#p3-selected').textContent=o?name(o).toUpperCase():'PLAYER';buildTree();inspect();}
+ function resize(){const r=view.getBoundingClientRect();if(!panel.hidden&&r.width&&r.height){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}}
+ function resizeBack(){const host=renderer.domElement.parentElement||sceneHost,r=host.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
+ function open(){if(playerEditorActive||!playerOne)return;if(document.pointerLockElement)document.exitPointerLock();saved={parent:renderer.domElement.parentElement,world:worldRoot.visible,actors:actorRoot.visible,children:actorRoot.children.map(o=>[o,o.visible]),background:scene.background.clone(),fog:scene.fog?.color.clone(),camera:camera.position.clone(),quaternion:camera.quaternion.clone(),yaw:state.yaw,pitch:state.pitch,distance:state.distance,player:state.player.clone(),player2:state.player2.clone()};playerEditorActive=true;panel.hidden=false;button.classList.add('editor-active');worldRoot.visible=false;actorRoot.visible=true;actorRoot.children.forEach(o=>o.visible=o===playerOne.root);playerOne.root.position.set(0,0,0);scene.background=new THREE.Color(0x263b48);if(scene.fog)scene.fog.color.set(0x263b48);view.appendChild(renderer.domElement);yaw=.35;distance=7.2;camera.position.set(4.4,3,6.1);camera.lookAt(target);resize();select(playerOne.root);}
+ function close(){if(!playerEditorActive)return;save();playerEditorActive=false;panel.hidden=true;button.classList.remove('editor-active');saved.parent?.appendChild(renderer.domElement);worldRoot.visible=saved.world;actorRoot.visible=saved.actors;saved.children.forEach(([o,v])=>{if(o.parent===actorRoot)o.visible=v;});scene.background=saved.background;if(scene.fog&&saved.fog)scene.fog.color.copy(saved.fog);state.player.copy(saved.player);state.player2.copy(saved.player2);state.yaw=saved.yaw;state.pitch=saved.pitch;state.distance=saved.distance;camera.position.copy(saved.camera);camera.quaternion.copy(saved.quaternion);playerOne.root.position.copy(state.player);resizeBack();}
+ function frame(){const box=new THREE.Box3().setFromObject(playerOne.root),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());target.copy(center);distance=Math.max(4.5,size.length()*2.3);camera.position.set(center.x+distance*.62,center.y+distance*.34,center.z+distance*.82);camera.lookAt(center);}
+ async function exportModel(){try{save();const ex=new GLTFExporter();const blob=await new Promise((ok,no)=>ex.parse(playerOne.root,r=>ok(new Blob([r],{type:'model/gltf-binary'})),no,{binary:true,onlyVisible:true}));const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='emberbound-player.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);panel.querySelector('#p3-status').textContent='GLB EXPORTED';}catch(e){console.error(e);panel.querySelector('#p3-status').textContent='EXPORT FAILED';}}
+ button.onclick=open;panel.querySelector('#p3-close').onclick=close;panel.querySelector('#p3-save').onclick=save;panel.querySelector('#p3-export').onclick=exportModel;panel.querySelector('#p3-frame').onclick=frame;
+ panel.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{panel.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b));});
+ panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;panel.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));inspect();});
+ view.addEventListener('pointerdown',e=>{if(!playerEditorActive||e.target!==renderer.domElement)return;drag={x:e.clientX,y:e.clientY,button:e.button};view.setPointerCapture(e.pointerId);if(e.button===0){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(pointer,camera);const hits=ray.intersectObject(playerOne.root,true);if(hits.length)select(hits[0].object);}});
+ view.addEventListener('pointermove',e=>{if(!drag||!playerEditorActive)return;const dx=e.clientX-drag.x;yaw+=dx*.009;camera.position.set(target.x+Math.sin(yaw)*distance*.72,target.y+distance*.32,target.z+Math.cos(yaw)*distance*.72);camera.lookAt(target);drag.x=e.clientX;drag.y=e.clientY;});
+ view.addEventListener('pointerup',()=>drag=null);view.addEventListener('pointercancel',()=>drag=null);view.addEventListener('contextmenu',e=>e.preventDefault());
+ view.addEventListener('wheel',e=>{if(!playerEditorActive)return;e.preventDefault();distance=THREE.MathUtils.clamp(distance+e.deltaY*.008,3.2,14);camera.position.set(target.x+Math.sin(yaw)*distance*.72,target.y+distance*.32,target.z+Math.cos(yaw)*distance*.72);camera.lookAt(target);},{passive:false});
+ new ResizeObserver(resize).observe(view);window.addEventListener('keydown',e=>{if(playerEditorActive&&e.key==='Escape')close();});
 }
 
 if(renderer)initPlayerEditor();
