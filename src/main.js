@@ -1787,7 +1787,14 @@ if (loadingScreen) {
   }, 80);
   const finishLoading = () => {
     clearInterval(loadTicker); progressBar.style.width = '100%'; progressLabel.textContent = '100%';
-    setTimeout(() => { loadingScreen.classList.add('loaded'); setTimeout(() => loadingScreen.remove(), 650); }, 180);
+    setTimeout(() => {
+      loadingScreen.classList.add('loaded');
+      setTimeout(() => {
+        loadingScreen.remove();
+        // Play the story cinematic immediately after the loading screen clears.
+        window.setTimeout(() => playOpeningCutscene(() => {}), 250);
+      }, 650);
+    }, 180);
   };
   if (document.readyState === 'complete') setTimeout(finishLoading, 350);
   else window.addEventListener('load', () => setTimeout(finishLoading, 350), { once: true });
@@ -1885,7 +1892,7 @@ function playOpeningCutscene(onComplete) {
     if (elapsed >= 18000) finish();
   }, 80);
 }
-\n$('#singleplayer-button').addEventListener('click', () => { if (!introPlaying) playOpeningCutscene(startGame); });
+\n$('#singleplayer-button').addEventListener('click', startGame);
 $('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
 $('#map-close').addEventListener('click', () => setMapOpen(false));
