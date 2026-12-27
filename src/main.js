@@ -1518,6 +1518,21 @@ window.addEventListener('keydown', (event) => {
   // Use physical key codes as a fallback for browsers/layouts that report unusual key values.
   if (['keyw', 'keya', 'keys', 'keyd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(code)) keyDown.add(code);
 });
+// Capture movement keys before UI elements or embedded controls can consume them.
+const movementCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+window.addEventListener('keydown', event => {
+  if (!movementCodes.has(event.code)) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
+  event.preventDefault();
+  keyDown.add(event.key.toLowerCase());
+  keyDown.add(event.code.toLowerCase());
+}, true);
+window.addEventListener('keyup', event => {
+  if (!movementCodes.has(event.code)) return;
+  keyDown.delete(event.key.toLowerCase());
+  keyDown.delete(event.code.toLowerCase());
+}, true);
+
 window.addEventListener('keyup', (event) => {
   keyDown.delete(event.key.toLowerCase());
   keyDown.delete(event.code.toLowerCase());
