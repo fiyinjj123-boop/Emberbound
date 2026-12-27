@@ -2283,83 +2283,28 @@ function initEditor() {
     '<header class="ee-top"><div class="ee-brand"><span class="ee-mark">◆</span><div><b>EMBERBOUND EDITOR</b><small>ASTRA SCENE WORKSPACE</small></div></div><div class="ee-top-actions"><span class="ee-status" id="ee-status">LOCAL SCENE</span><button data-cmd="save">SAVE</button><button data-cmd="export">EXPORT</button><button data-cmd="close" class="ee-close">EXIT EDITOR ×</button></div></header>',
     '<div class="ee-toolbar"><div class="ee-tool-group"><button data-tool="select" class="active">↖ SELECT</button><button data-tool="move">✥ MOVE</button><button data-tool="rotate">⟳ ROTATE</button><button data-tool="scale">⤢ SCALE</button></div><span class="ee-toolbar-hint">Select an object · Click the scene to place assets · Drag to transform</span><button data-cmd="undo">↶ UNDO</button></div>',
     '<div class="ee-workspace"><aside class="ee-panel ee-assets"><div class="ee-panel-head">PROJECT <small>ASSETS</small></div><div class="ee-asset-group"><b>NATURE</b><div class="ee-asset-grid" id="ee-nature"></div></div><div class="ee-asset-group"><b>BUILDINGS</b><div class="ee-asset-grid" id="ee-buildings"></div></div><div class="ee-asset-group"><b>TERRAIN & PROPS</b><div class="ee-asset-grid" id="ee-props"></div></div><p class="ee-note">Choose an asset, then click the scene to place it.</p></aside>',
-    '<main class="ee-viewport"><div class="ee-viewport-label"><span>SCENE</span><b id="ee-area">EMBERFIELD</b><span class="ee-live">● LIVE WORLD</span></div><div class="ee-crosshair">+</div><section class="ee-worldmap"><div class="ee-worldmap-head"><b>ASTRA WORLD MAP</b><small>CLICK TO EDIT LOCATION</small></div><canvas id="ee-worldmap-canvas" width="600" height="420" aria-label="Clickable overview of all five Emberbound regions"></canvas><div class="ee-worldmap-foot">5 REGIONS · FULL WORLD OVERVIEW</div></section><div class="ee-viewport-help">Scene changes appear in your game world</div></main>',
+    '<main class="ee-viewport"><div class="ee-viewport-label"><span>SCENE</span><b id="ee-area">EMBERFIELD</b><span class="ee-live">● LIVE WORLD</span></div><div class="ee-crosshair">+</div><div class="ee-scene-overlay">FULL 3D SCENE · EDITING LIVE WORLD</div><div class="ee-viewport-help">Scene changes appear in your game world</div></main>',
     '<aside class="ee-panel ee-right"><section class="ee-hierarchy"><div class="ee-panel-head">HIERARCHY <button data-cmd="new">＋</button></div><div id="ee-hierarchy-list" class="ee-hierarchy-list"></div></section><section class="ee-inspector"><div class="ee-panel-head">INSPECTOR</div><div id="ee-inspector-content" class="ee-inspector-content"><div class="ee-empty">Select an object to inspect its components and transform.</div></div></section></aside></div>',
     '<input type="file" id="ee-import-file" accept="application/json,.json" hidden><footer class="ee-footer"><span>EMBERBOUND · WORLD BUILDER</span><span>Autosaves locally on this device</span><button data-cmd="import">IMPORT</button><button data-cmd="clear">CLEAR CUSTOM OBJECTS</button></footer>'
   ].join('');
   document.body.append(panel);
   const top=document.querySelector('.top-actions'),open=document.createElement('button');open.id='editor-button';open.className='online-button';open.textContent='EDITOR';open.title='Open Emberbound world editor';if(top)top.insertBefore(open,document.querySelector('#sound-toggle'));
   const $=s=>panel.querySelector(s),status=t=>$('#ee-status').textContent=t;
-  const mapCanvas=$('#ee-worldmap-canvas');
-  const mapRenderer=new THREE.WebGLRenderer({canvas:mapCanvas,antialias:true,alpha:true,powerPreference:'low-power'});
-  mapRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
-  mapRenderer.outputColorSpace=THREE.SRGBColorSpace;
-  mapRenderer.toneMapping=THREE.ACESFilmicToneMapping;
-  mapRenderer.toneMappingExposure=1.15;
-  const mapScene=new THREE.Scene();mapScene.background=new THREE.Color(0x9bc9d8);mapScene.fog=new THREE.Fog(0x9bc9d8,24,48);
-  const mapCamera=new THREE.PerspectiveCamera(37,1,.1,100);let mapOrbit={x:13,y:12,z:17},mapDragging=null;
-  mapScene.add(new THREE.HemisphereLight(0xe8f8ff,0x63734b,2.1));
-  const mapSun=new THREE.DirectionalLight(0xffe4bd,2.7);mapSun.position.set(-8,16,10);mapSun.castShadow=true;mapScene.add(mapSun);
-  const mapFill=new THREE.DirectionalLight(0xb7d9ff,.75);mapFill.position.set(9,7,-10);mapScene.add(mapFill);
-  const diorama=new THREE.Group();mapScene.add(diorama);
-  const regionHits=[];
-  const mapMat=(color,rough=.88)=>new THREE.MeshStandardMaterial({color,roughness:rough});
-  function mapMesh(geo,color,pos,scale=[1,1,1],parent=diorama,rough=.88){const o=new THREE.Mesh(geo,mapMat(color,rough));o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
-  // A warm wooden display plinth, like a handcrafted miniature world on a tabletop.
-  mapMesh(new THREE.BoxGeometry(18.6,.48,8.7),0x805235,[0,-.44,0]);
-  mapMesh(new THREE.BoxGeometry(18.25,.16,8.36),0xd49a59,[0,-.14,0]);
-  mapMesh(new THREE.BoxGeometry(17.95,.22,8.08),0x6c9b58,[0,.02,0]);
-  const areaCenters=[-7.15,-3.58,0,3.58,7.15];
-  const areaColors=[0x82ad62,0x477b51,0x55969a,0x9b8a70,0xa67b59];
-  const labels=['EMBERFIELD','WHISPERWOOD','MOONLIT CREEK','OLD GEAR RUINS','EMBER SUMMIT'];
-  function addTree(x,z,scale=1,shade=0){const g=new THREE.Group();g.position.set(x,.13,z);g.scale.setScalar(scale);diorama.add(g);mapMesh(new THREE.CylinderGeometry(.09,.15,.7,7),0x765039,[0,.35,0], [1,1,1],g);mapMesh(new THREE.IcosahedronGeometry(.52,1),[0x39794c,0x4c8950,0x609954][shade%3],[0,.9,0],[1.05,1.25,1.05],g);mapMesh(new THREE.IcosahedronGeometry(.37,1),0x75a95e,[.25,1.15,.06],[1,1.05,1],g);}
-  function addHouse(x,z,color=0xe5c994){const g=new THREE.Group();g.position.set(x,.16,z);diorama.add(g);mapMesh(new THREE.BoxGeometry(.8,.62,.68),color,[0,.36,0],[1,1,1],g);const roof=mapMesh(new THREE.ConeGeometry(.68,.5,4),0xb94331,[0,.91,0],[1,1,1],g);roof.rotation.y=Math.PI/4;mapMesh(new THREE.BoxGeometry(.16,.35,.035),0x694a35,[0,.18,-.35],[1,1,1],g);}
-  for(let a=0;a<5;a++){
-    const x=areaCenters[a];
-    const plate=mapMesh(new THREE.BoxGeometry(3.38,.26,7.55),areaColors[a],[x,.19,0]);
-    plate.userData.area=a;regionHits.push(plate);
-    // soft rolling mounds give every biome its own raised silhouette.
-    for(let h=0;h<3;h++)mapMesh(new THREE.SphereGeometry(1,16,10),areaColors[a],[x+(h-1)*.75,.22,-2.55+h*.32],[.85,.3,.85]);
-    if(a===0){
-      addHouse(x-.55,-.65,0xe8d5a6);addHouse(x+.55,.35,0xd9b77d);addHouse(x-.65,1.45,0xe9c58c);
-      for(let t=0;t<13;t++)addTree(x-1.35+(t%4)*.82,-3.05+Math.floor(t/4)*1.65,.55+(t%3)*.08,t);
-      mapMesh(new THREE.CylinderGeometry(.08,.12,.85,8),0x74513b,[x+.95,.63,-1.7]);
-    }else if(a===1){
-      for(let t=0;t<23;t++)addTree(x-1.25+(t%5)*.62,-3.05+Math.floor(t/5)*1.45,.75+(t%4)*.1,t);
-      mapMesh(new THREE.SphereGeometry(.55,16,12),0x5b8c58,[x,.65,0],[1.5,.75,1.15]);
-    }else if(a===2){
-      const river=mapMesh(new THREE.BoxGeometry(.72,.08,7.3),0x78c9d5,[x,.42,0],[1,1,1],diorama,.24);river.material.metalness=.12;
-      for(let t=0;t<13;t++){const z=-3+t*.5;addTree(x-1.15,z,.43+(t%3)*.08,t);addTree(x+1.15,z,.45+(t%2)*.1,t+1);}
-      mapMesh(new THREE.TorusGeometry(.55,.09,8,24),0xd9d0a4,[x,.6,-1.65],[1,1,1]);
-    }else if(a===3){
-      for(let t=0;t<5;t++){mapMesh(new THREE.BoxGeometry(.38,1.45-(t%2)*.25,.42),0x8e897b,[x-1.05+(t%3)*.85,.92,-1.8+Math.floor(t/3)*2.1]);}
-      mapMesh(new THREE.TorusGeometry(.85,.17,8,24),0xb7a17c,[x,.58,.25]);mapMesh(new THREE.BoxGeometry(2.2,.3,.5),0xaaa08a,[x,1.35,.25]);
-      for(let t=0;t<7;t++)addTree(x-1.3+(t%4)*.8,-3+t*.83,.45,t);
-    }else{
-      mapMesh(new THREE.ConeGeometry(2.05,3.3,7),0x88796d,[x,.95,.25]);
-      mapMesh(new THREE.ConeGeometry(1.2,2.1,7),0xa59683,[x-.8,1.05,-1.2]);
-      mapMesh(new THREE.CylinderGeometry(.16,.2,.9,8),0x6d4e39,[x,2.85,.25]);
-      mapMesh(new THREE.SphereGeometry(.28,16,12),0xffd16b,[x,3.38,.25],[1,1,1],diorama,.25);
-      for(let t=0;t<8;t++)addTree(x-1.35+(t%4)*.9,1.6+Math.floor(t/4)*.8,.48,t);
-    }
-    // Tiny signposts make the five editable regions easy to identify.
-    mapMesh(new THREE.BoxGeometry(1.05,.24,.1),0x6b4932,[x,.65,3.35]);
-    const sign=mapMesh(new THREE.BoxGeometry(.07,.8,.07),0x6b4932,[x,.43,3.35]);
+  const viewport=$('.ee-viewport');
+  const sceneResize=new ResizeObserver(()=>{
+    if(!editing)return;
+    const r=viewport.getBoundingClientRect();
+    renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);
+    camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);
+    camera.updateProjectionMatrix();
+  });
+  sceneResize.observe(viewport);
+  function resizeGameScene(){
+    const host=renderer.domElement.parentElement===viewport?viewport:sceneHost;
+    const r=host.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   }
-  // Small winding trail connecting the five miniature biomes.
-  const path=mapMesh(new THREE.BoxGeometry(16.9,.045,.34),0xd9bd8c,[0,.36,2.65]);path.rotation.y=-.025;
-  mapMesh(new THREE.BoxGeometry(18.2,.12,.13),0xf0c17c,[0,-.19,4.34]);
-  function fitMap(){const r=mapCanvas.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);mapRenderer.setSize(w,h,false);mapCamera.aspect=w/h;mapCamera.updateProjectionMatrix();}
-  function updateMapCamera(){mapCamera.position.set(mapOrbit.x,mapOrbit.y,mapOrbit.z);mapCamera.lookAt(0,.55,0);}
-  fitMap();updateMapCamera();
-  const mapResize=new ResizeObserver(fitMap);mapResize.observe(mapCanvas);
-  const mapRay=new THREE.Raycaster(),mapPointer=new THREE.Vector2();
-  function mapPointerAt(e){const r=mapCanvas.getBoundingClientRect();mapPointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);mapRay.setFromCamera(mapPointer,mapCamera);return mapRay.intersectObjects(regionHits,false)[0];}
-  mapCanvas.addEventListener('pointerdown',e=>{if(!editing)return;mapDragging={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};mapCanvas.setPointerCapture(e.pointerId);});
-  mapCanvas.addEventListener('pointermove',e=>{if(!mapDragging||mapDragging.id!==e.pointerId)return;const dx=e.clientX-mapDragging.x,dy=e.clientY-mapDragging.y;if(Math.abs(dx)+Math.abs(dy)>3)mapDragging.moved=true;if(mapDragging.moved){mapOrbit.x-=dx*.045;mapOrbit.z+=dx*.045;mapOrbit.y=THREE.MathUtils.clamp(mapOrbit.y+dy*.035,7,24);updateMapCamera();}mapDragging.x=e.clientX;mapDragging.y=e.clientY;});
-  mapCanvas.addEventListener('pointerup',e=>{if(!mapDragging||mapDragging.id!==e.pointerId)return;const moved=mapDragging.moved;mapDragging=null;if(moved||!editing)return;const hit=mapPointerAt(e);if(!hit)return;const area=hit.object.userData.area;const r=mapCanvas.getBoundingClientRect(),u=THREE.MathUtils.clamp((e.clientX-r.left)/r.width,0,1);state.area=area;state.interior=0;state.battle=null;state.player.set(THREE.MathUtils.clamp((u-.5)*55,-30,30),0,0);state.player2.copy(state.player).add(new THREE.Vector3(1.3,0,.8));rebuildWorld();$('#ee-area').textContent=AREAS[area].toUpperCase();hierarchy();status('3D REGION SELECTED');});
-  mapCanvas.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaY>0?1.08:.92;mapOrbit.x*=k;mapOrbit.y=THREE.MathUtils.clamp(mapOrbit.y*k,7,28);mapOrbit.z*=k;updateMapCamera();},{passive:false});
-  function drawWorldMap(){if(!editing)return;mapRenderer.render(mapScene,mapCamera);}
+  function syncAreaObjects(){objects.forEach(o=>{o.group.visible=o.area===state.area;});}
 
   function snapshot(){return JSON.stringify(objects.map(o=>({id:o.id,name:o.name,kind:o.kind,area:o.area,x:o.group.position.x,y:o.group.position.y,z:o.group.position.z,rx:o.group.rotation.x,ry:o.group.rotation.y,rz:o.group.rotation.z,sx:o.group.scale.x,sy:o.group.scale.y,sz:o.group.scale.z})));}
   function save(){try{localStorage.setItem(KEY,snapshot());status('SAVED · LOCAL');}catch{status('SAVE FAILED');}}
@@ -2372,7 +2317,13 @@ function initEditor() {
   function inspector(){const host=$('#ee-inspector-content');host.innerHTML='';if(!selected){host.innerHTML='<div class="ee-empty">Select an object to inspect its components and transform.</div>';return;}const name=document.createElement('input');name.className='ee-object-name';name.value=selected.name;name.onchange=()=>{selected.name=name.value.trim()||selected.kind;selected.group.name=selected.name;hierarchy();save();};const type=document.createElement('div');type.className='ee-component-title';type.textContent='◇  '+selected.kind.toUpperCase()+' COMPONENT';const comp=document.createElement('div');comp.className='ee-component';comp.innerHTML='<b>TRANSFORM</b>';const grid=document.createElement('div');grid.className='ee-transform-grid';[['X',()=>selected.group.position.x,v=>selected.group.position.x=v],['Y',()=>selected.group.position.y,v=>selected.group.position.y=v],['Z',()=>selected.group.position.z,v=>selected.group.position.z=v],['RX',()=>THREE.MathUtils.radToDeg(selected.group.rotation.x),v=>selected.group.rotation.x=THREE.MathUtils.degToRad(v)],['RY',()=>THREE.MathUtils.radToDeg(selected.group.rotation.y),v=>selected.group.rotation.y=THREE.MathUtils.degToRad(v)],['RZ',()=>THREE.MathUtils.radToDeg(selected.group.rotation.z),v=>selected.group.rotation.z=THREE.MathUtils.degToRad(v)],['SX',()=>selected.group.scale.x,v=>selected.group.scale.x=v],['SY',()=>selected.group.scale.y,v=>selected.group.scale.y=v],['SZ',()=>selected.group.scale.z,v=>selected.group.scale.z=v]].forEach(a=>field(grid,a[0],a[1],a[2],a[0][0]==='R'?'1':'.1'));comp.append(grid);const actions=document.createElement('div');actions.className='ee-object-actions';const duplicate=document.createElement('button');duplicate.textContent='DUPLICATE';duplicate.onclick=()=>{remember();const d={id:String(nextId++),name:selected.name+' Copy',kind:selected.kind,area:selected.area,x:selected.group.position.x+1,y:selected.group.position.y,z:selected.group.position.z+1,ry:selected.group.rotation.y,sx:selected.group.scale.x,sy:selected.group.scale.y,sz:selected.group.scale.z};const o=make(d);objects.push(o);select(o);save();};const del=document.createElement('button');del.textContent='DELETE';del.onclick=()=>{remember();const old=selected;objects=objects.filter(o=>o!==old);dispose(old);select(null);save();};actions.append(duplicate,del);host.append(name,type,comp,actions);}
   function load(raw){let data;try{data=JSON.parse(raw);}catch{return false;}if(!Array.isArray(data))return false;objects.forEach(dispose);objects=[];selected=null;for(const d of data){if(!d||!build[d.kind]||![d.x,d.y,d.z].every(Number.isFinite))continue;objects.push(make({id:String(d.id||nextId++),name:String(d.name||d.kind),kind:d.kind,area:Number.isInteger(d.area)?d.area:state.area,x:d.x,y:d.y,z:d.z,rx:d.rx||0,ry:d.ry||0,rz:d.rz||0,sx:d.sx||1,sy:d.sy||1,sz:d.sz||1}));}hierarchy();inspector();boxHelper.visible=false;save();return true;}
   function setTool(t){tool=t;panel.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));}
-  function setEditing(v){editing=v;panel.hidden=!v;grid.visible=v&&!state.interior;open.classList.toggle('editor-active',v);if(v&&document.pointerLockElement)document.exitPointerLock();if(v){$('#ee-area').textContent=AREAS[state.area]||'ASTRA';hierarchy();inspector();}else{drag=null;boxHelper.visible=false;}}
+  function setEditing(v){
+    editing=v;panel.hidden=!v;grid.visible=v&&!state.interior;
+    open.classList.toggle('editor-active',v);
+    if(v&&document.pointerLockElement)document.exitPointerLock();
+    if(v){viewport.appendChild(renderer.domElement);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';hierarchy();inspector();syncAreaObjects();resizeGameScene();}
+    else{drag=null;boxHelper.visible=false;sceneHost.appendChild(renderer.domElement);resizeGameScene();}
+  }
   function worldPoint(x,y){const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2),camera);return ray.ray.intersectPlane(plane,point)?point.clone():null;}
   function add(kind,p){if(objects.length>500)return;remember();const d={id:String(nextId++),name:kind+' '+nextId,kind,area:state.area,x:Math.round(p.x*2)/2,y:0,z:Math.round(p.z*2)/2};const o=make(d);objects.push(o);select(o);save();}
   function exportScene(){save();const url=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='emberbound-astra-scene.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -2390,6 +2341,6 @@ function initEditor() {
   function up(e){if(drag&&drag.id===e.pointerId){drag=null;save();}}
   window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
   window.addEventListener('keydown',e=>{if(!editing)return;if(e.key==='Escape')setEditing(false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}if(e.key==='Delete')removeSelected();});
-  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';drawWorldMap();},40);
+  setInterval(()=>{if(!editing)return;root.visible=!state.interior;grid.visible=!state.interior;syncAreaObjects();boxHelper.visible=Boolean(selected&&!state.interior);$('#ee-area').textContent=AREAS[state.area]||'ASTRA';},40);
 }
 if(renderer)initEditor();
