@@ -659,13 +659,21 @@ function buildTree(x,z,scale=1) {
   }
   const rng=seeded(Math.round((x+50)*913+(z+50)*317+state.area*71));
   // Overlapping, irregular high-detail foliage clusters; varied scale avoids a lollipop shape.
-  for(let i=0;i<19;i++) {
-    const a=rng()*Math.PI*2, r=Math.sqrt(rng())*1.15;
-    const y=2.25+rng()*1.75, size=0.48+rng()*0.43;
-    const leaf=mesh(new THREE.IcosahedronGeometry(1,1),mat(leafPalette[Math.floor(rng()*leafPalette.length)],0.96),tree,
-      [Math.cos(a)*r,y,Math.sin(a)*r],[size*1.12,size*(0.82+rng()*0.34),size]);
-    leaf.rotation.set(rng()*0.6,rng()*Math.PI,rng()*0.5);
+  const leafGeometry=new THREE.IcosahedronGeometry(1,1);
+  const leafMaterials=leafPalette.map(color=>mat(color,0.96));
+  const leafInstances=leafMaterials.map(material=>new THREE.InstancedMesh(leafGeometry,material,6));
+  const dummy=new THREE.Object3D(), counts=leafMaterials.map(()=>0);
+  for(let i=0;i<leafMaterials.length;i++) { leafInstances[i].castShadow=true; leafInstances[i].receiveShadow=true; tree.add(leafInstances[i]); }
+  for(let i=0;i<24;i++) {
+    const a=rng()*Math.PI*2, r=Math.sqrt(rng())*1.18;
+    const y=2.25+rng()*1.75, size=0.42+rng()*0.42, index=Math.floor(rng()*leafMaterials.length);
+    if(counts[index]>=6) continue;
+    dummy.position.set(Math.cos(a)*r,y,Math.sin(a)*r);
+    dummy.scale.set(size*1.12,size*(0.82+rng()*0.34),size);
+    dummy.rotation.set(rng()*0.6,rng()*Math.PI,rng()*0.5);
+    dummy.updateMatrix(); leafInstances[index].setMatrixAt(counts[index]++,dummy.matrix);
   }
+  leafInstances.forEach((instance,index)=>{instance.count=counts[index];instance.instanceMatrix.needsUpdate=true;});
   // A few hanging leaf tips and small twigs break up the canopy edge.
   for(let i=0;i<7;i++) {
     const a=rng()*Math.PI*2,r=0.75+rng()*0.55;
@@ -729,15 +737,15 @@ function buildTerrain() {
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
   const trail=new THREE.Mesh(geo,mat(0xb69a70,1));trail.receiveShadow=true;worldRoot.add(trail);
   const rng=seeded(513+state.area*71);
-  for(let i=0;i<250;i++){
+  for(let i=0;i<190;i++){
     const x=rng()*70-35,z=rng()*70-35,tx=Math.sin(((35-z)/70)*Math.PI*2.2)*3.2;
     if(Math.abs(x-state.player.x)<1.1&&Math.abs(z-state.player.z)<1.1)continue;
     if(Math.abs(x-tx)<2.0)continue;
     if(state.area===0&&((Math.abs(x-5)<2.8&&Math.abs(z+5)<2.5)||(Math.abs(x+5)<2.8&&Math.abs(z+4)<2.5)))continue;
     if(state.area===1){if(i%3!==0)buildTree(x,z,0.78+rng()*0.48);else sphere(worldRoot,[x,0.12,z],[0.35,0.22,0.32],0x71836a);}
-    else if(state.area===4||state.area===3){const rock=mesh(new THREE.DodecahedronGeometry(0.5+rng()*0.45,0),mat(state.area===4?0x827e76:0x817d70,0.98),worldRoot,[x,0.24,z]);rock.scale.set(1.2,0.8+rng()*0.5,0.95);rock.rotation.set(rng(),rng()*Math.PI,rng()*0.3);}
-    else if(i%3===0){const rock=mesh(new THREE.DodecahedronGeometry(0.18+rng()*0.2,0),mat(state.area===2?0x7caaa0:0x92866d),worldRoot,[x,0.1,z]);rock.scale.set(1.2,0.65,0.85);}
-    else if(i%5===0)sphere(worldRoot,[x,0.18,z],[0.28,0.22,0.3],0x527e4c);
+    else if(state.area===3){const rock=mesh(new THREE.IcosahedronGeometry(0.52+rng()*0.42,1),mat(0x817d70,0.98),worldRoot,[x,0.24,z]);rock.scale.set(1.2,0.8+rng()*0.5,0.95);rock.rotation.set(rng(),rng()*Math.PI,rng()*0.3);}
+    else if(state.area===4){if(i%11===0)buildTree(x,z,0.72+rng()*0.36);else {const rock=mesh(new THREE.IcosahedronGeometry(0.5+rng()*0.4,1),mat(0x827e76,0.98),worldRoot,[x,0.24,z]);rock.scale.set(1.2,0.8+rng()*0.5,0.95);rock.rotation.set(rng(),rng()*Math.PI,rng()*0.3);}}
+    else if(state.area===0||state.area===2){if(i%13===0)buildTree(x,z,0.68+rng()*0.35);else if(i%3===0){const rock=mesh(new THREE.IcosahedronGeometry(0.18+rng()*0.2,1),mat(state.area===2?0x7caaa0:0x92866d),worldRoot,[x,0.1,z]);rock.scale.set(1.2,0.65,0.85);}else if(i%5===0)sphere(worldRoot,[x,0.18,z],[0.28,0.22,0.3],0x527e4c);}
   }
   if(state.area>0){buildWildGrass(-16,15,181+state.area);buildWildGrass(17,3,281+state.area);buildWildGrass(-17,-20,381+state.area);}
   else{buildWildGrass(-16,15,181);buildWildGrass(17,3,281);for(const [x,z] of [[-9,-8],[9,-8],[-10,1],[10,1],[-7,8],[7,9]]){sphere(worldRoot,[x,0.35,z],[0.75,0.42,0.68],0x56834d);sphere(worldRoot,[x+0.22,0.53,z-0.08],[0.34,0.28,0.32],0x79a95a);}}
