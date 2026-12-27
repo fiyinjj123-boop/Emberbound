@@ -1020,6 +1020,23 @@ function setMapOpen(open) {
   else $('#map-button').focus();
 }
 
+// Creatures you have: your partner at first, then each one you catch.
+function ownedNames() {
+  return new Set([...state.party, ...state.box].map((creature) => creature.name));
+}
+
+function lockFieldGuide() {
+  const owned = ownedNames();
+  [...$('#guide-grid').children].forEach((entry, i) => {
+    const [title, , caption] = FIELD_GUIDE_ART[i];
+    const locked = !owned.has(title.split(' ')[0]);
+    entry.disabled = locked;
+    entry.querySelector('img').style.filter = locked ? 'brightness(0) opacity(0.5)' : '';
+    entry.querySelector('b').textContent = locked ? '???' : title.toUpperCase();
+    entry.querySelector('small').textContent = locked ? 'Catch it to unlock.' : caption;
+  });
+}
+
 function buildFieldGuide() {
   const grid = $('#guide-grid');
   if (grid.childElementCount) return;
@@ -1048,7 +1065,7 @@ function buildFieldGuide() {
 
 function setGuideOpen(open) {
   if (open && document.pointerLockElement) document.exitPointerLock();
-  if (open) buildFieldGuide();
+  if (open) { buildFieldGuide(); lockFieldGuide(); }
   $('#guide-modal').hidden = !open;
   $('#guide-viewer').hidden = true;
   if (open) $('#guide-close').focus(); else $('#guide-button').focus();
@@ -1363,8 +1380,7 @@ function updatePals(delta, forward, right) {
     pals = [makePal(companion, 'brave', state.player.x + 1, state.player.z - 1)];
     // All creatures from the seven families, spread around Emberfield.
     const families = [['Fire', 'playful'], ['Water', 'playful'], ['Dark', 'curious'], ['Metal', 'sleepy'], ['Fire', 'curious'], ['Fighting', 'curious']];
-    const others = CRIES.flatMap((names, f) => names.map((name) => [name, ...families[f]]))
-      .filter(([name]) => name !== state.party[0].name);
+    const others = CRIES.flatMap((names, f) => names.map((name) => [name, ...families[f]]));
     others.forEach(([name, type, trait], i) => {
       const angle = i / others.length * Math.PI * 2, radius = i % 2 ? 9 : 13;
       const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
@@ -1384,15 +1400,17 @@ function updatePals(delta, forward, right) {
   const lead = pals[0], now = performance.now();
   lead.creature = companion;
   lead.trait = PARTNER_TRAITS[state.party[0].name] || 'brave';
+  const owned = ownedNames();
   pals.forEach((pal, index) => {
-    const here = index === 0 || (state.area === 0 && !state.interior);
+    const here = index === 0 || (state.area === 0 && !state.interior
+      && pal.creature.name !== state.party[0].name && owned.has(pal.creature.name));
     pal.creature.root.visible = here;
     pal.hush -= delta;
     if (!here) { pal.bubble.hidden = true; return; }
     pal.think -= delta;
     if (pal.think <= 0) {
       pal.think = 3 + Math.random() * 4;
-      const others = pals.filter((other) => other !== pal);
+      const others = pals.filter((other) => other !== pal && other.creature.root.visible);
       if (pal.trait === 'playful') pal.friend = others[Math.floor(Math.random() * others.length)];
       else if (pal.trait === 'curious') pal.goal.set(pal.at.x + Math.random() * 14 - 7, 0, pal.at.z + Math.random() * 14 - 7);
       else if (pal.trait === 'sleepy') pal.goal.copy(Math.random() < 0.6 ? pal.at : palSpot.set(pal.at.x + Math.random() * 4 - 2, 0, pal.at.z + Math.random() * 4 - 2));
