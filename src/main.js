@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
@@ -125,6 +126,7 @@ let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, aud
 const biomeTextureNames = ['emberfield', 'whisperwood', 'moonlit-creek', 'gear-ruins', 'summit'];
 const biomeTextures = [];
 let activeTextureArea = -1;
+let terrainBumpTexture = null;
 let trainerProfile = { name: 'WAYFARER', outfit: '#e26c45', skin: '#f1c49a', hair: 'swept', gear: 'scarf',  };
 const onlineSession = { channel: null, connected: false, roomCode: '', playerId: '', peerPresent: false, lastSent: 0, peerTarget: null, peerYaw: 0, joinTimeout: null };
 const vectorForward = new THREE.Vector3();
@@ -139,10 +141,12 @@ if (renderer) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = true;
+  renderer.useLegacyLights = false;
   renderer.info.autoReset = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.08;
+  renderer.sortObjects = true;
   renderer.setClearColor(0x93c8dc, 1);
   sceneHost.appendChild(renderer.domElement);
   window.addEventListener('resize', () => {
@@ -164,6 +168,14 @@ if (renderer) {
 
 function setupScene() {
   scene = new THREE.Scene();
+  const environmentGenerator = new THREE.PMREMGenerator(renderer);
+  const studioEnvironment = new RoomEnvironment();
+  const environmentTarget = environmentGenerator.fromScene(studioEnvironment, 0.04);
+  scene.environment = environmentTarget.texture;
+  scene.environmentIntensity = 0.48;
+  terrainBumpTexture = makeTerrainBumpTexture();
+  studioEnvironment.dispose();
+  environmentGenerator.dispose();
   scene.background = new THREE.Color(0x93c8dc);
   scene.fog = new THREE.Fog(0x93c8dc, 44, 112);
   camera.position.set(8, 8, 9);
@@ -172,7 +184,7 @@ function setupScene() {
   sunLight = new THREE.DirectionalLight(0xffedcf, 2.35);
   sunLight.position.set(-8, 15, 8);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 1024 : 1536, matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 1024 : 1536);
+  sunLight.shadow.mapSize.set(matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 1024 : 2048, matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 1024 : 2048);
   sunLight.shadow.camera.left = -42; sunLight.shadow.camera.right = 42;
   sunLight.shadow.camera.top = 42; sunLight.shadow.camera.bottom = -42;
   sunLight.shadow.camera.near = 0.5; sunLight.shadow.camera.far = 110;
@@ -259,6 +271,37 @@ function applyBiomeTexture(area, pair) {
   floor.material.bumpMap = null;
   floor.material.bumpScale = 0.075;
   floor.material.needsUpdate = true;
+}
+
+function makeTerrainBumpTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(256, 256);
+  let seed = 94731;
+  for (let i = 0; i < image.data.length; i += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const grain = 105 + (seed / 4294967296) * 105;
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = grain;
+    image.data[i + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  for (let i = 0; i < 180; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const x = (seed / 4294967296) * 256;
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const y = (seed / 4294967296) * 256;
+    const radius = 1 + (seed % 8);
+    ctx.fillStyle = (seed & 1) ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.2)';
+    ctx.beginPath(); ctx.ellipse(x, y, radius * 1.8, radius, seed * 0.00001, 0, Math.PI * 2); ctx.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(18, 18);
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function mat(color, roughness = 0.9, extra = {}) {
@@ -475,10 +518,12 @@ function makeCreature(name, type, parent, position) {
   root.scale.setScalar(profile.size ?? 1);
   sphere(root, [0, 0.02, 0], [0.55, 0.02, 0.4], 0x526344, { transparent: true, opacity: 0.4 });
   const bodySize = kind === 'bird' ? [0.46, 0.43, 0.58] : kind === 'ninja' ? [0.4, 0.52, 0.34] : kind === 'shadow' ? [0.58, 0.37, 0.72] : [0.52, 0.43, 0.52];
-  const body = sphere(root, [0, kind === 'ninja' ? 0.58 : 0.52, 0], bodySize, color, { roughness: kind === 'metal' ? 0.35 : 0.8, metalness: kind === 'metal' ? 0.62 : 0 });
+  const body = sphere(root, [0, kind === 'ninja' ? 0.58 : 0.52, 0], bodySize, color, { roughness: kind === 'metal' ? 0.29 : 0.62, metalness: kind === 'metal' ? 0.68 : 0.02 });
+  body.material = new THREE.MeshPhysicalMaterial({ color, roughness: kind === 'metal' ? 0.29 : 0.62, metalness: kind === 'metal' ? 0.68 : 0.02, clearcoat: kind === 'metal' ? 0.42 : 0.2, clearcoatRoughness: 0.32, sheen: kind === 'metal' ? 0 : 0.28, sheenColor: new THREE.Color(accent), sheenRoughness: 0.72, envMapIntensity: 0.72 });
   const headPosition = kind === 'ninja' ? [0, 1.07, -0.13] : kind === 'bird' ? [0, 0.95, -0.28] : kind === 'shadow' ? [0, 0.88, -0.32] : [0, 0.92, -0.12];
   const headSize = kind === 'bird' ? [0.37, 0.32, 0.39] : kind === 'ninja' ? [0.34, 0.3, 0.35] : [0.35, 0.3, 0.34];
-  sphere(root, headPosition, headSize, kind === 'bird' ? 0xf2f4e8 : color);
+  const head = sphere(root, headPosition, headSize, kind === 'bird' ? 0xf2f4e8 : color);
+  head.material = new THREE.MeshPhysicalMaterial({ color: kind === 'bird' ? 0xf2f4e8 : color, roughness: 0.58, metalness: 0.015, clearcoat: 0.24, clearcoatRoughness: 0.38, sheen: 0.3, sheenColor: new THREE.Color(accent), envMapIntensity: 0.72 });
   if (kind === 'bird') {
     sphere(root, [0, 0.81, -0.55], [0.21, 0.19, 0.16], 0xf4f0df);
     const beak = cone(root, [0, 0.87, -0.73], 0.13, 0.24, 0xf3a447, 5); beak.rotation.x = -Math.PI / 2;
@@ -695,7 +740,11 @@ function buildWildGrass(x, z, seed) {
 }
 function buildWorldFloor() {
   const floorColor = state.interior ? (state.interior === 1 ? 0xa37c58 : 0x8f765e) : GROUND[state.area];
-  const floorMaterial = mat(floorColor);
+  const floorMaterial = mat(floorColor, 0.98);
+  if (!state.interior && terrainBumpTexture) {
+    floorMaterial.bumpMap = terrainBumpTexture;
+    floorMaterial.bumpScale = 0.105;
+  }
   const floor = mesh(new THREE.BoxGeometry(state.interior ? 22 : 76, 0.8, state.interior ? 22 : 76), floorMaterial, worldRoot, [0, -0.53, 0]);
   if (!state.interior) {
     floor.userData.terrainArea = state.area;
