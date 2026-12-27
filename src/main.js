@@ -1846,7 +1846,46 @@ function chirp(frequency, duration) {
 }
 
 
-$('#singleplayer-button').addEventListener('click', () => startGame());
+
+let introPlaying = false;
+function playOpeningCutscene(onComplete) {
+  const panel = $('#intro-cutscene');
+  if (!panel || introPlaying) return;
+  introPlaying = true;
+  panel.hidden = false;
+  panel.classList.remove('is-ending');
+  const line = $('#intro-line'), subline = $('#intro-subline'), fill = $('#intro-progress-fill');
+  const scenes = [
+    [0, 'Beyond the last familiar road…', 'A quiet world waits beneath an ancient light.'],
+    [4500, 'The beacon is fading.', 'Across Astra, the old light is disappearing.'],
+    [9000, 'But one little spark remains.', 'A new bond may be strong enough to wake it.'],
+    [13500, 'Your story starts now.', 'Find your partner. Explore Astra. Bring the light home.']
+  ];
+  const startedAt = performance.now();
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearInterval(ticker);
+    panel.classList.add('is-ending');
+    window.setTimeout(() => {
+      panel.hidden = true;
+      panel.classList.remove('is-ending');
+      introPlaying = false;
+      onComplete();
+    }, 650);
+  };
+  $('#intro-skip').onclick = finish;
+  const ticker = window.setInterval(() => {
+    const elapsed = performance.now() - startedAt;
+    const scene = [...scenes].reverse().find(item => elapsed >= item[0]) || scenes[0];
+    line.textContent = scene[1];
+    subline.textContent = scene[2];
+    fill.style.width = Math.min(100, elapsed / 18000 * 100) + '%';
+    if (elapsed >= 18000) finish();
+  }, 80);
+}
+\n$('#singleplayer-button').addEventListener('click', () => { if (!introPlaying) playOpeningCutscene(startGame); });
 $('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
 $('#map-close').addEventListener('click', () => setMapOpen(false));
