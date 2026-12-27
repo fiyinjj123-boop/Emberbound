@@ -1548,6 +1548,13 @@ renderer?.domElement.addEventListener('pointerdown', (event) => {
     } catch { beginDragFallback(); }
   }
 });
+// Drag on the world to look around (finger or left mouse button).
+if (renderer) renderer.domElement.style.touchAction = 'none';
+renderer?.domElement.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || pointerLook || document.pointerLockElement === renderer.domElement) return;
+  pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  renderer.domElement.setPointerCapture(event.pointerId);
+});
 renderer?.domElement.addEventListener('pointermove', (event) => {
   if (document.pointerLockElement === renderer.domElement) {
     state.yaw = Math.atan2(Math.sin(state.yaw - event.movementX * 0.006), Math.cos(state.yaw - event.movementX * 0.006));
