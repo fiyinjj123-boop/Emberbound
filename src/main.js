@@ -120,6 +120,7 @@ try {
 }
 
 let scene, worldRoot, actorRoot, playerOne, playerTwo, companion, companionTail, companionEars = [], questCreature, battleCreature, waterMesh, portalMesh, returnPortalMesh;
+let hemiLight, sunLight, fillLight, cloudRoot, dayNightClock = 0;
 let pointerLook = null, lastFrame = performance.now(), soundEnabled = false, audioContext;
 const biomeTextureNames = ['emberfield', 'whisperwood', 'moonlit-creek', 'gear-ruins', 'summit'];
 const biomeTextures = [];
@@ -156,22 +157,59 @@ function setupScene() {
   scene.background = new THREE.Color(0x93c8dc);
   scene.fog = new THREE.Fog(0x93c8dc, 44, 112);
   camera.position.set(8, 8, 9);
-  scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x566748, 2.05));
-  const sun = new THREE.DirectionalLight(0xffedcf, 3.0);
-  sun.position.set(-8, 15, 8);
-  sun.castShadow = false;
-  sun.shadow.mapSize.set(256, 256);
-  sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
-  sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
-  sun.shadow.bias = -0.0004;
-  scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xb2d8ff, 0.65);
-  fill.position.set(8, 5, -10);
-  scene.add(fill);
+  hemiLight = new THREE.HemisphereLight(0xe4f7ff, 0x566748, 1.75);
+  scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xffedcf, 2.35);
+  sunLight.position.set(-8, 15, 8);
+  sunLight.castShadow = false;
+  scene.add(sunLight);
+  fillLight = new THREE.DirectionalLight(0xb2d8ff, 0.55);
+  fillLight.position.set(8, 5, -10);
+  scene.add(fillLight);
+  cloudRoot = new THREE.Group(); cloudRoot.name = 'moving-clouds'; scene.add(cloudRoot);
+  buildCloudLayer();
   worldRoot = new THREE.Group(); worldRoot.name = 'world';
   actorRoot = new THREE.Group(); actorRoot.name = 'actors';
   scene.add(worldRoot, actorRoot);
   loadBiomeTextures();
+}
+
+function buildCloudLayer() {
+  const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xf7fbff, roughness: 1, transparent: true, opacity: 0.78, depthWrite: false });
+  for (let i = 0; i < 7; i++) {
+    const cloud = new THREE.Group();
+    const x = (i % 4) * 19 - 29, y = 12 + (i % 3) * 2.2, z = -29 + Math.floor(i / 4) * 37;
+    for (let p = 0; p < 4; p++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), cloudMaterial);
+      puff.position.set((p - 1.5) * 1.05, Math.sin(p * 1.7) * 0.22, (p % 2) * 0.25);
+      puff.scale.set(1.7 - Math.abs(p - 1.5) * 0.28, 0.48 + (p % 2) * 0.12, 0.72);
+      cloud.add(puff);
+    }
+    cloud.position.set(x, y, z); cloud.userData.drift = 0.45 + (i % 3) * 0.18;
+    cloudRoot.add(cloud);
+  }
+}
+
+function updateDayNight(delta, now) {
+  dayNightClock = (dayNightClock + delta / 240) % 1;
+  const sunHeight = Math.sin(dayNightClock * Math.PI * 2 - Math.PI / 2);
+  const daylight = THREE.MathUtils.smoothstep(sunHeight, -0.28, 0.42);
+  const dusk = 1 - Math.min(1, Math.abs(sunHeight) * 2.2);
+  const sky = new THREE.Color(0x101a38).lerp(new THREE.Color(0x92c9df), daylight);
+  sky.lerp(new THREE.Color(0xf2a16e), dusk * 0.34);
+  scene.background.copy(sky);
+  scene.fog.color.copy(sky);
+  hemiLight.intensity = 0.42 + daylight * 1.42;
+  sunLight.intensity = 0.12 + daylight * 2.25;
+  sunLight.color.setRGB(1, 0.72 + daylight * 0.2, 0.56 + daylight * 0.4);
+  sunLight.position.set(Math.cos(dayNightClock * Math.PI * 2) * 24, 5 + Math.max(0, sunHeight) * 23, Math.sin(dayNightClock * Math.PI * 2) * 18);
+  fillLight.intensity = 0.18 + (1 - daylight) * 0.62;
+  cloudRoot.visible = !state.interior;
+  cloudRoot.children.forEach(cloud => {
+    cloud.position.x += cloud.userData.drift * delta;
+    if (cloud.position.x > 42) cloud.position.x = -42;
+    cloud.position.z += Math.sin(now * 0.00012 + cloud.position.x) * delta * 0.025;
+  });
 }
 
 function loadBiomeTextures() {
@@ -571,6 +609,7 @@ function buildWildGrass(x, z, seed) {
     const a=rng()*Math.PI*2,r=Math.sqrt(rng())*5.4,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,h=0.28+rng()*0.38;
     const blade=mesh(new THREE.ConeGeometry(0.075+rng()*0.055,h,5),greens[i%4],worldRoot,[px,h*0.46,pz],[1,1,1],false);
     blade.rotation.z=(rng()-0.5)*0.62;blade.rotation.x=(rng()-0.5)*0.62;
+    blade.userData.wind = { baseX: blade.rotation.x, baseZ: blade.rotation.z, phase: rng() * Math.PI * 2, strength: 0.12 + rng() * 0.12 };
     if(i%8===0)sphere(worldRoot,[px,h*0.86,pz],[0.075,0.055,0.075],flowers[Math.floor(rng()*3)]);
   }
 }
@@ -630,7 +669,9 @@ function buildTerrain() {
   }
   if(state.area>0){buildWildGrass(-16,15,181+state.area);buildWildGrass(17,3,281+state.area);buildWildGrass(-17,-20,381+state.area);}
   else{buildWildGrass(-16,15,181);buildWildGrass(17,3,281);for(const [x,z] of [[-9,-8],[9,-8],[-10,1],[10,1],[-7,8],[7,9]]){sphere(worldRoot,[x,0.35,z],[0.75,0.42,0.68],0x56834d);sphere(worldRoot,[x+0.22,0.53,z-0.08],[0.34,0.28,0.32],0x79a95a);}}
-  if(state.area===2){waterMesh=mesh(new THREE.BoxGeometry(18,0.12,2.2),new THREE.MeshStandardMaterial({color:0x58b7d1,roughness:0.22,metalness:0.08,transparent:true,opacity:0.82}),worldRoot,[0,-0.035,-2],[1,1,1],false);waterMesh.userData.water=true;for(let i=0;i<26;i++){const x=(i/25-0.5)*19,z=-2+(i%2?1.45:-1.45);sphere(worldRoot,[x,0.08,z],[0.22,0.1,0.15],0x9caa9b);if(i%3===0)for(let j=0;j<3;j++){const reed=mesh(new THREE.ConeGeometry(0.035,0.75,5),mat(0x648b56),worldRoot,[x+(j-1)*0.09,0.42,z+0.15]);reed.rotation.z=(j-1)*0.18;}}}
+  if(state.area===2){waterMesh=mesh(new THREE.BoxGeometry(18,0.12,2.2),new THREE.MeshStandardMaterial({color:0x58b7d1,roughness:0.18,metalness:0.12,transparent:true,opacity:0.86}),worldRoot,[0,-0.035,-2],[1,1,1],false);waterMesh.userData.water=true;
+    for(let i=0;i<9;i++){const ripple=mesh(new THREE.RingGeometry(0.12,0.2,24),new THREE.MeshBasicMaterial({color:0xc8f5f4,transparent:true,opacity:0.42,side:THREE.DoubleSide,depthWrite:false}),worldRoot,[-7.5+i*1.85,0.045,-2+(i%3-1)*0.48],[1,1,1],false);ripple.rotation.x=-Math.PI/2;ripple.userData.ripple={phase:i*0.71};}
+    for(let i=0;i<26;i++){const x=(i/25-0.5)*19,z=-2+(i%2?1.45:-1.45);sphere(worldRoot,[x,0.08,z],[0.22,0.1,0.15],0x9caa9b);if(i%3===0)for(let j=0;j<3;j++){const reed=mesh(new THREE.ConeGeometry(0.035,0.75,5),mat(0x648b56),worldRoot,[x+(j-1)*0.09,0.42,z+0.15]);reed.rotation.z=(j-1)*0.18;}}}
   if(state.area===0){buildHouse(-5,-4,0xd0c3a6,0x667b99,false);buildHouse(5,-5,0xe4c28e,0xb64e38,true);}
   buildPortal();buildQuestMarker();
 }
@@ -1566,7 +1607,19 @@ function frame(now) {
   else { animateAdventurer(playerOne, state.player, 0, state.walkPhase, delta); animateAdventurer(playerTwo, state.player2, 0, state.walkPhase2, delta); animateCreature(companion, now, delta, true); }
   animateCreature(questCreature, now, delta);
   animateCreature(battleCreature, now, delta, true);
+  updateDayNight(delta, now);
   worldRoot.children.forEach((object) => {
+    if (object.userData.wind) {
+      const wind = object.userData.wind, sway = Math.sin(now * 0.0017 + wind.phase) * wind.strength;
+      object.rotation.x = wind.baseX + sway * 0.55;
+      object.rotation.z = wind.baseZ + sway;
+    }
+    if (object.userData.ripple) {
+      const phase = (now * 0.00034 + object.userData.ripple.phase) % 1;
+      const scale = 0.45 + phase * 2.4;
+      object.scale.set(scale, scale, scale);
+      object.material.opacity = (1 - phase) * 0.38;
+    }
     if (object.userData.mote !== undefined) {
       const drift = now * 0.001 + object.userData.mote;
       object.position.y += Math.sin(drift) * 0.0007;
@@ -1574,7 +1627,7 @@ function frame(now) {
       object.material.emissiveIntensity = 0.65 + (0.5 + 0.5 * Math.sin(drift * 1.7)) * 0.45;
     }
   });
-  if (waterMesh) waterMesh.position.x = Math.sin(now * 0.001) * 0.06;
+  if (waterMesh) { waterMesh.position.x = Math.sin(now * 0.001) * 0.06; waterMesh.material.color.setHSL(0.53 + Math.sin(now * 0.0004) * 0.012, 0.55, 0.57); }
   if (portalMesh) { const pulse = 1 + Math.sin(now * 0.0025) * 0.08; portalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   if (returnPortalMesh) { const pulse = 1 + Math.sin(now * 0.0025 + 1.2) * 0.08; returnPortalMesh.scale.set(0.78 * pulse, 1.03 * pulse, 0.11); }
   updateCamera(delta);
