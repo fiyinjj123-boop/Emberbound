@@ -1892,7 +1892,7 @@ function playOpeningCutscene(onComplete) {
     if (elapsed >= 18000) finish();
   }, 80);
 }
-\n$('#singleplayer-button').addEventListener('click', startGame);
+$('#singleplayer-button').addEventListener('click', startGame);
 $('#multiplayer-button').addEventListener('click', () => { $('#online-modal').hidden = false; });
 $('#map-button').addEventListener('click', () => setMapOpen(true));
 $('#map-close').addEventListener('click', () => setMapOpen(false));
