@@ -2150,6 +2150,8 @@ window.addEventListener('blur', () => keyDown.clear());
 
 renderer?.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
 renderer?.domElement.addEventListener('pointerdown', (event) => {
+  // The player studio uses free mouse movement; never start game pointer-lock controls inside it.
+  if (playerEditorActive) { event.preventDefault(); return; }
   if (event.button === 2) {
     event.preventDefault();
     if (document.pointerLockElement === renderer.domElement) return;
@@ -2167,6 +2169,7 @@ renderer?.domElement.addEventListener('pointerdown', (event) => {
 // Mouse: click to hide and lock the cursor. Touch: drag to look around.
 if (renderer) renderer.domElement.style.touchAction = 'none';
 renderer?.domElement.addEventListener('pointerdown', (event) => {
+  if (playerEditorActive) { event.preventDefault(); return; }
   if (event.button !== 0 || pointerLook || document.pointerLockElement === renderer.domElement) return;
   const beginDrag = () => {
     pointerLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
