@@ -114,3 +114,59 @@
 .intro-skip{position:absolute;right:clamp(18px,4vw,48px);bottom:clamp(18px,4vh,34px);border:1px solid #fff2d45c;border-radius:30px;padding:10px 15px;background:#10192370;color:#fff0d2;font:700 9px 'DM Mono',monospace;letter-spacing:.1em;cursor:pointer;backdrop-filter:blur(8px)}.intro-skip span{padding-left:9px;color:#ffd18a}.intro-cutscene.is-ending{opacity:0;transition:opacity .8s ease;pointer-events:none}
 @keyframes intro-sky-shift{0%,20%{filter:brightness(.6) saturate(.7)}100%{filter:brightness(1.13) saturate(1.1)}}@keyframes intro-stars-fade{0%,24%{opacity:1}65%,100%{opacity:.12}}@keyframes intro-moon-rise{0%{transform:translateY(35px);opacity:.5}100%{transform:translateY(-18px);opacity:1}}@keyframes intro-cloud-drift{to{margin-left:20vw}}@keyframes intro-landscape{to{transform:scale(1.14) translateY(2%)}}@keyframes intro-landscape-near{to{transform:scale(1.2) translateY(3%)}}@keyframes intro-village-rise{0%{transform:translate(-50%,12px);opacity:.3}100%{transform:translate(-50%,0);opacity:1}}@keyframes intro-beacon-glow{0%,100%{opacity:.75;filter:brightness(.9)}50%{opacity:1;filter:brightness(1.5)}}@keyframes intro-spark-float{0%,100%{transform:translateY(0) rotate(0);opacity:.5}50%{transform:translateY(-28px) rotate(22deg);opacity:1}}@keyframes intro-copy-in{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-width:760px){.intro-copy{top:19%}.intro-copy h2{max-width:90vw}.intro-copy p{font-size:10px}.intro-brand{font-size:7px}.intro-skip{font-size:8px;padding:9px 12px}}@media(prefers-reduced-motion:reduce){.intro-cutscene *{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+
+/* Cinematic pass: layered motion, atmosphere and story beats */
+.intro-cutscene{opacity:1;transition:opacity .8s ease;perspective:900px}
+.intro-cutscene:before{content:"";position:absolute;z-index:8;inset:-20%;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 28%,#05091455 76%,#03060dba 100%);animation:intro-vignette-breathe 7s ease-in-out infinite alternate}
+.intro-cutscene:after{content:"";position:absolute;z-index:7;inset:0;pointer-events:none;opacity:.2;background:repeating-linear-gradient(0deg,transparent 0 3px,#fff 4px,transparent 5px);mix-blend-mode:soft-light}
+.intro-sky{transform:scale(1.08);animation:intro-sky-shift 18s ease-in-out forwards,intro-camera-drift 18s ease-in-out forwards}
+.intro-stars{background-image:radial-gradient(2px 2px at 12% 18%,#fff 60%,transparent),radial-gradient(1px 1px at 33% 11%,#fff 60%,transparent),radial-gradient(2px 2px at 61% 20%,#fff 60%,transparent),radial-gradient(1px 1px at 84% 13%,#fff 60%,transparent),radial-gradient(1px 1px at 72% 34%,#fff 60%,transparent),radial-gradient(1px 1px at 19% 52%,#fff 60%,transparent),radial-gradient(2px 2px at 91% 39%,#fff 60%,transparent);background-size:310px 190px,430px 270px;animation:intro-stars-fade 18s forwards,intro-star-pan 40s linear infinite}
+.intro-moon{animation:intro-moon-rise 18s ease-out forwards,intro-moon-pulse 5s ease-in-out infinite}
+.intro-cloud{will-change:transform;opacity:.75}
+.intro-cloud-a{animation:intro-cloud-drift 23s linear infinite,intro-cloud-bob 8s ease-in-out infinite}
+.intro-cloud-b{animation:intro-cloud-drift 29s linear infinite reverse,intro-cloud-bob 11s ease-in-out infinite reverse}
+.intro-mountains-far{animation:intro-landscape 18s ease-out forwards,intro-parallax-far 18s ease-in-out forwards}
+.intro-mountains-near{animation:intro-landscape-near 18s ease-out forwards,intro-parallax-near 18s ease-in-out forwards}
+.intro-village{filter:drop-shadow(0 0 18px #ff9d5c22)}
+.intro-beacon{width:7px;filter:drop-shadow(0 0 15px #ffca70);animation:intro-beacon-glow 1.8s ease-in-out infinite,intro-beacon-rise 18s ease-out forwards}
+.intro-beacon:after{content:"";position:absolute;left:50%;top:-19px;width:42px;height:42px;border:1px solid #ffe6a9aa;border-radius:50%;transform:translateX(-50%);box-shadow:0 0 24px #ffd87988;animation:intro-beacon-ring 2.8s ease-out infinite}
+.intro-beacon b{animation:intro-core-pulse 1.2s ease-in-out infinite}
+.intro-road{animation:intro-road-reveal 18s ease-out forwards}
+.intro-copy{animation:intro-copy-in 1.2s ease-out both}
+.intro-copy h2{animation:intro-title-glow 4s ease-in-out infinite alternate}
+.intro-progress i{transition:width .12s linear}
+.intro-spark-one{animation:intro-spark-float 3.5s ease-in-out infinite,intro-spark-orbit 12s linear infinite}
+.intro-spark-two{animation:intro-spark-float 4.2s ease-in-out infinite reverse}
+.intro-cutscene .intro-foreground{position:absolute;z-index:5;left:-5%;right:-5%;bottom:-2%;height:23%;background:linear-gradient(165deg,#1d3534,#091a20 72%);clip-path:polygon(0 42%,8% 31%,15% 48%,22% 29%,31% 54%,40% 36%,48% 58%,57% 33%,67% 52%,76% 28%,85% 49%,93% 32%,100% 43%,100% 100%,0 100%);animation:intro-foreground-drift 18s ease-in-out forwards}
+.intro-cutscene .intro-fireflies{position:absolute;z-index:6;inset:35% 0 8%;pointer-events:none;background:radial-gradient(3px 3px at 14% 73%,#ffe7a9 55%,transparent 70%),radial-gradient(2px 2px at 28% 54%,#fff0bd 55%,transparent 70%),radial-gradient(3px 3px at 78% 68%,#ffe7a9 55%,transparent 70%),radial-gradient(2px 2px at 88% 40%,#fff0bd 55%,transparent 70%),radial-gradient(2px 2px at 62% 84%,#fff0bd 55%,transparent 70%);animation:intro-firefly-flicker 3s ease-in-out infinite alternate}
+.intro-cutscene .intro-shooting-star{position:absolute;z-index:4;top:16%;left:-15%;width:130px;height:2px;opacity:0;background:linear-gradient(90deg,transparent,#fff5d0);box-shadow:0 0 12px #fff2bd;transform:rotate(-18deg);animation:intro-meteor 7s 2s ease-in infinite}
+.intro-cutscene .intro-birds{position:absolute;z-index:4;top:39%;left:110%;width:90px;height:28px;opacity:.6;animation:intro-birds-cross 13s 1s linear infinite}
+.intro-birds:before,.intro-birds:after{content:"";position:absolute;top:8px;width:18px;height:8px;border-top:2px solid #172838;border-radius:50%;transform:rotate(18deg)}
+.intro-birds:after{left:16px;top:5px;transform:rotate(-18deg)}
+.intro-cutscene.beat-1 .intro-sky{filter:hue-rotate(-12deg) brightness(.8)}
+.intro-cutscene.beat-1 .intro-beacon{animation:intro-beacon-flicker .45s steps(2,end) 5,intro-beacon-glow 1.8s ease-in-out infinite}
+.intro-cutscene.beat-2 .intro-beacon{filter:brightness(2.2) drop-shadow(0 0 32px #fff0a3);transform:scaleX(1.8)}
+.intro-cutscene.beat-2 .intro-beacon:before{opacity:1;filter:brightness(1.8)}
+.intro-cutscene.beat-3 .intro-copy{animation:intro-copy-arrive 1s ease-out both}
+.intro-cutscene.beat-3 .intro-spark{color:#fff8d8;text-shadow:0 0 24px #fff0a3}
+@keyframes intro-vignette-breathe{to{opacity:.65;transform:scale(1.05)}}
+@keyframes intro-camera-drift{0%{transform:scale(1.08) translateY(1%)}100%{transform:scale(1.18) translateY(-2%)}}
+@keyframes intro-star-pan{to{background-position:310px 190px,430px 270px}}
+@keyframes intro-moon-pulse{50%{box-shadow:0 0 55px #ffe7b499,0 0 145px #f4c99c77}}
+@keyframes intro-cloud-bob{50%{translate:0 -13px}}
+@keyframes intro-parallax-far{to{translate:0 -2%}}
+@keyframes intro-parallax-near{to{translate:0 -4%}}
+@keyframes intro-beacon-rise{to{transform:scaleY(1.08)}}
+@keyframes intro-beacon-ring{0%{opacity:.9;scale:.3}100%{opacity:0;scale:2.8}}
+@keyframes intro-core-pulse{50%{scale:1.5;box-shadow:0 0 48px 20px #ffd16a}}
+@keyframes intro-road-reveal{0%{opacity:0;transform:translateX(-50%) scaleY(.65)}100%{opacity:1;transform:translateX(-50%) scaleY(1)}}
+@keyframes intro-title-glow{to{text-shadow:0 0 32px #ffd78b66,0 3px 25px #08101bcc}}
+@keyframes intro-spark-orbit{to{translate:12px -22px;rotate:360deg}}
+@keyframes intro-foreground-drift{to{transform:translateX(-2%) scale(1.05)}}
+@keyframes intro-firefly-flicker{0%{opacity:.2;filter:blur(1px)}100%{opacity:1;filter:blur(0);transform:translateY(-12px)}}
+@keyframes intro-meteor{0%,65%{opacity:0;translate:0 0}68%{opacity:1}82%{opacity:0;translate:125vw 35vh}100%{opacity:0}}
+@keyframes intro-birds-cross{0%{left:110%;transform:translateY(0) scale(.7)}50%{transform:translateY(-20px) scale(1)}100%{left:-20%;transform:translateY(8px) scale(.7)}}
+@keyframes intro-beacon-flicker{0%,100%{opacity:1}50%{opacity:.18}}
+@keyframes intro-copy-arrive{0%{opacity:0;transform:translate(-50%,25px) scale(.92);filter:blur(8px)}100%{opacity:1;transform:translate(-50%,0) scale(1);filter:blur(0)}}
+@media(prefers-reduced-motion:reduce){.intro-cutscene *,.intro-cutscene:before,.intro-cutscene:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
