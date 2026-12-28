@@ -2182,9 +2182,14 @@ window.addEventListener('keydown', (event) => {
   // Use physical key codes as a fallback for browsers/layouts that report unusual key values.
   if (['keyw', 'keya', 'keys', 'keyd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(code)) keyDown.add(code);
 });
-// Keep Ctrl+W available as the game's sprint + forward combination instead of triggering the browser shortcut.
+// Guard browser-level keyboard shortcuts while the game is active. Leave text fields and editor inputs alone.
 window.addEventListener('keydown', event => {
-  if (event.ctrlKey && (event.code === 'KeyW' || event.key.toLowerCase() === 'w')) event.preventDefault();
+  if (!state.started || playerEditorActive) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
+  const browserShortcut = event.ctrlKey || event.metaKey ||
+    (event.altKey && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) ||
+    ['F5','F6'].includes(event.key);
+  if (browserShortcut && event.cancelable) event.preventDefault();
 }, true);
 // Capture movement keys before UI elements or embedded controls can consume them.
 const movementCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
