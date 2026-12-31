@@ -106,105 +106,6 @@ const state = {
 };
 
 const keyDown = new Set();
-
-// ===== Body controls (webcam). Video stays on this device. =====
-const body = { x: 0, y: 0, on: false };
-{
-  const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-  const button = document.createElement('button');
-  const video = document.createElement('video');
-  const help = document.createElement('div');
-  button.style.cssText = 'position:fixed;right:8px;top:53%;z-index:60;padding:7px 10px;border:1px solid #fff6;border-radius:8px;background:#15232ce6;color:#fff;font:11px monospace';
-  video.style.cssText = 'position:fixed;right:8px;top:60%;width:120px;z-index:60;border-radius:8px;transform:scaleX(-1)';
-  help.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:60;padding:7px 10px;border-radius:8px;background:#15232ce6;color:#fff;font:11px monospace;text-align:center';
-  video.muted = video.playsInline = true;
-  video.hidden = help.hidden = true;
-  button.textContent = '📷 BODY';
-  document.body.append(button, video, help);
-  let stream, model, lastTime = -1, standing = null, run = 0;
-
-  const stop = () => {
-    run += 1;
-    stream?.getTracks().forEach((track) => track.stop());
-    body.x = body.y = 0;
-    body.on = false;
-    video.hidden = help.hidden = true;
-    button.textContent = '📷 BODY';
-  };
-
-  // Pointing: the arm's direction from shoulder to wrist decides where Kai goes.
-  // Left and right are as you see them (the preview is a mirror).
-  function pointing(shoulder, elbow, wrist, width) {
-    if ((wrist.visibility ?? 1) < 0.5 || (shoulder.visibility ?? 1) < 0.5) return null;
-    const dx = (shoulder.x - wrist.x) / width;           // positive = your right side
-    const dy = (shoulder.y - wrist.y) / width;           // positive = hand above shoulder
-    const reach = Math.hypot(wrist.x - shoulder.x, wrist.y - shoulder.y) / width;
-    // Arm pointing at the camera looks short, with the wrist in front of the elbow.
-    const toward = reach < 0.9 && (wrist.z ?? 0) < (shoulder.z ?? 0) - 0.15;
-    if (dy > 0.7) return { x: 0, y: -1 };                // hand held high: back
-    if (toward) return { x: 0, y: 1 };                   // pointing at the camera: forward
-    if (Math.abs(dx) > 1.0 && Math.abs(dy) < 0.8) return { x: Math.sign(dx), y: 0 };
-    return null;
-  }
-
-  function read(points) {
-    const [nose, ls, rs, le, re, lw, rw] = [0, 11, 12, 13, 14, 15, 16].map((i) => points[i]);
-    if ([ls, rs].some((p) => (p.visibility ?? 1) < 0.5)) { body.x = body.y = 0; help.textContent = 'Step back so your shoulders show'; return; }
-    const width = Math.abs(ls.x - rs.x) || 0.2;
-    const height = (ls.y + rs.y) / 2;
-    standing ||= { height };
-    // Either arm, or both, can point. The first arm that points wins.
-    const aim = pointing(rs, re, rw, width) || pointing(ls, le, lw, width);
-    body.x = aim ? aim.x : 0;
-    body.y = aim ? aim.y : 0;
-    if (standing.height - height > width * 0.3 && state.jumpY[0] === 0 && !state.battle && nose) state.jumpV[0] = 6.4;
-    help.textContent = aim ? 'Pointing ' + (aim.y > 0 ? 'forward' : aim.y < 0 ? 'back' : aim.x > 0 ? 'right' : 'left')
-      : 'Point at the camera: forward · Hand high: back · Arm out to the side: left or right';
-  }
-
-  button.addEventListener('click', async () => {
-    button.blur();
-    if (body.on) { stop(); return; }
-    body.on = true;
-    const mine = ++run;
-    standing = null;
-    button.textContent = '✕ STOP BODY';
-    help.hidden = false;
-    help.textContent = 'Starting camera… allow access';
-    try {
-      const camera_ = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320 } });
-      if (mine !== run) { camera_.getTracks().forEach((track) => track.stop()); return; }
-      stream = camera_;
-      video.srcObject = stream;
-      video.hidden = false;
-      await video.play();
-      help.textContent = 'Loading body tracking…';
-      if (!model) {
-        const vision = await import(/* @vite-ignore */ `${CDN}/vision_bundle.mjs`);
-        const files = await vision.FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-        model = await vision.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL }, runningMode: 'VIDEO' });
-      }
-      const tick = () => {
-        if (mine !== run) return;
-        if (video.currentTime !== lastTime) {
-          lastTime = video.currentTime;
-          const points = model.detectForVideo(video, performance.now()).landmarks[0];
-          if (points) read(points);
-          else { body.x = body.y = 0; help.textContent = 'Stand where the camera can see you'; }
-        }
-        setTimeout(tick, 66);
-      };
-      tick();
-    } catch {
-      stop();
-      help.hidden = false;
-      help.textContent = 'Body tracking could not start. Check camera permission and internet.';
-      setTimeout(() => { if (!body.on) help.hidden = true; }, 5000);
-    }
-  });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && body.on) stop(); });
-}
 const pressed = new Set();
 const touchState = { stick: new THREE.Vector2(), stickId: null, action: false, berry: false, tonic: false, jump: false, crouch: false };
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
@@ -1299,8 +1200,6 @@ function updateActors(delta) {
   const actorBoundary = state.interior ? 3.9 : 36;
   const p1Input = new THREE.Vector2((keyDown.has('d') || keyDown.has('keyd') || keyDown.has('arrowright') ? 1 : 0) - (keyDown.has('a') || keyDown.has('keya') || keyDown.has('arrowleft') ? 1 : 0) + touchState.stick.x,
     (keyDown.has('w') || keyDown.has('keyw') || keyDown.has('arrowup') ? 1 : 0) - (keyDown.has('s') || keyDown.has('keys') || keyDown.has('arrowdown') ? 1 : 0) - touchState.stick.y);
-  p1Input.x += body.x;
-  p1Input.y += body.y;
   if (!$('#world-map').hidden || !$('#guide-modal').hidden || !$('#party-modal').hidden || !$('#medal-modal').hidden) p1Input.set(0, 0);
   const applyMove = (input, position, velocity, speed, previousPosition, actor) => {
     if (input.lengthSq() > 1) input.normalize();
@@ -2082,3 +1981,56 @@ const KINDS = {
 }
 
 if (renderer) initEditor();
+
+// ===== Futuristic window UI =====
+{
+  const css = document.createElement('style');
+  css.textContent = `
+  .glass-card { background: linear-gradient(160deg, rgba(6,22,40,.92), rgba(10,8,30,.88)) !important;
+    border: 1px solid #38e8ff !important; border-radius: 4px !important; color: #dffaff !important;
+    box-shadow: 0 0 14px #38e8ff55, inset 0 0 24px #38e8ff14 !important; backdrop-filter: blur(10px); }
+  .topbar button, .hud-top button, .bottom-hud button, body > button, body > div > button {
+    background: #061628e6 !important; border: 1px solid #38e8ff !important; border-radius: 3px !important;
+    color: #bff6ff !important; box-shadow: 0 0 8px #38e8ff55; }
+  .location-chip { border: 1px solid #38e8ff !important; border-radius: 3px !important; }
+  .win-bar { display: flex; justify-content: space-between; align-items: center; margin: 0 0 8px;
+    padding: 3px 6px; border-bottom: 1px solid #38e8ff88; background: #38e8ff1f; color: #8ff3ff;
+    font: 10px monospace; letter-spacing: 2px; cursor: move; touch-action: none; user-select: none; }
+  .win-bar button { border: 1px solid #38e8ff; background: transparent; color: #8ff3ff; cursor: pointer; padding: 0 7px; }
+  .win-min > :not(.win-bar) { display: none !important; }
+  .win-min { min-height: 0 !important; }`;
+  document.head.append(css);
+
+  const windows = { '.player-card': 'PARTNER', '.quest-card': 'QUEST', '.party-card': 'PARTY', '.medal-card': 'MEDALS',
+    '.map-card:not(.party-card):not(.medal-card)': 'MAP', '.guide-card': 'FIELD GUIDE', '.online-card': 'NETWORK' };
+  for (const [selector, title] of Object.entries(windows)) {
+    const card = document.querySelector(selector);
+    if (!card) continue;
+    const bar = document.createElement('div');
+    bar.className = 'win-bar';
+    bar.textContent = '◈ ' + title;
+    // Only the always-on cards minimize; the others already have a close button.
+    if (selector === '.player-card' || selector === '.quest-card') {
+      const min = document.createElement('button');
+      min.textContent = '—';
+      min.addEventListener('pointerdown', (e) => e.stopPropagation());
+      min.addEventListener('click', () => { min.textContent = card.classList.toggle('win-min') ? '+' : '—'; min.blur(); });
+      bar.append(min);
+    }
+    card.prepend(bar);
+    // Drag a window by its title bar; it stays on screen.
+    let x = 0, y = 0, from = null;
+    bar.addEventListener('pointerdown', (e) => {
+      const box = card.getBoundingClientRect();
+      from = { px: e.clientX, py: e.clientY, x, y, box };
+      bar.setPointerCapture(e.pointerId);
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!from) return;
+      x = from.x + THREE.MathUtils.clamp(e.clientX - from.px, -from.box.left, innerWidth - from.box.right);
+      y = from.y + THREE.MathUtils.clamp(e.clientY - from.py, -from.box.top, innerHeight - from.box.top - 30);
+      card.style.translate = `${x}px ${y}px`;
+    });
+    for (const type of ['pointerup', 'pointercancel']) bar.addEventListener(type, () => { from = null; });
+  }
+}
