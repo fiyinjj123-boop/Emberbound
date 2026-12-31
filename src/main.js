@@ -2034,3 +2034,41 @@ if (renderer) initEditor();
     for (const type of ['pointerup', 'pointercancel']) bar.addEventListener(type, () => { from = null; });
   }
 }
+
+// ===== Show the mouse for the UI =====
+// Alt frees the cursor; so does any window or battle opening. Click the world to lock again.
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Alt' || !document.pointerLockElement) return;
+  e.preventDefault();
+  document.exitPointerLock();
+});
+setInterval(() => {
+  if (!document.pointerLockElement) return;
+  const open = state.battle || ['#world-map', '#guide-modal', '#party-modal', '#medal-modal', '.online-modal']
+    .some((selector) => document.querySelector(selector)?.checkVisibility());
+  if (open) document.exitPointerLock();
+}, 150);
+
+// ===== Several windows open at once =====
+{
+  const css = document.createElement('style');
+  css.textContent = `
+  #world-map, #guide-modal, #party-modal, #medal-modal, #online-modal {
+    background: transparent !important; backdrop-filter: none !important; pointer-events: none; z-index: 40; }
+  #world-map > *, #guide-modal > *, #party-modal > *, #medal-modal > *, #online-modal > * { pointer-events: auto; }
+  #guide-modal > #guide-viewer { pointer-events: auto; }
+  .map-card, .guide-card, .online-card { width: min(460px, 92vw) !important; max-height: 70vh !important; overflow: auto !important; }`;
+  document.head.append(css);
+
+  // Each window starts in its own spot; the one you touch comes to the front.
+  let top = 40;
+  [['#world-map', -240, -30], ['#party-modal', 240, -10], ['#medal-modal', -120, 50], ['#guide-modal', 120, 30], ['#online-modal', 0, 0]]
+    .forEach(([selector, dx, dy]) => {
+      const overlay = document.querySelector(selector);
+      if (!overlay) return;
+      const front = () => { overlay.style.zIndex = ++top; };
+      overlay.addEventListener('pointerdown', front, true);
+      new MutationObserver(() => { if (!overlay.hidden) front(); }).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
+      if (innerWidth > 800 && overlay.firstElementChild) overlay.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
+    });
+}
