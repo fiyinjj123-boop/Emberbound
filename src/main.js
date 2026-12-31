@@ -133,19 +133,34 @@ const body = { x: 0, y: 0, on: false };
     button.textContent = '📷 BODY';
   };
 
+  // Pointing: the arm's direction from shoulder to wrist decides where Kai goes.
+  // Left and right are as you see them (the preview is a mirror).
+  function pointing(shoulder, elbow, wrist, width) {
+    if ((wrist.visibility ?? 1) < 0.5 || (shoulder.visibility ?? 1) < 0.5) return null;
+    const dx = (shoulder.x - wrist.x) / width;           // positive = your right side
+    const dy = (shoulder.y - wrist.y) / width;           // positive = hand above shoulder
+    const reach = Math.hypot(wrist.x - shoulder.x, wrist.y - shoulder.y) / width;
+    // Arm pointing at the camera looks short, with the wrist in front of the elbow.
+    const toward = reach < 0.9 && (wrist.z ?? 0) < (shoulder.z ?? 0) - 0.15;
+    if (dy > 0.7) return { x: 0, y: -1 };                // hand held high: back
+    if (toward) return { x: 0, y: 1 };                   // pointing at the camera: forward
+    if (Math.abs(dx) > 1.0 && Math.abs(dy) < 0.8) return { x: Math.sign(dx), y: 0 };
+    return null;
+  }
+
   function read(points) {
-    const [nose, ls, rs, lw, rw] = [0, 11, 12, 15, 16].map((i) => points[i]);
+    const [nose, ls, rs, le, re, lw, rw] = [0, 11, 12, 13, 14, 15, 16].map((i) => points[i]);
     if ([ls, rs].some((p) => (p.visibility ?? 1) < 0.5)) { body.x = body.y = 0; help.textContent = 'Step back so your shoulders show'; return; }
     const width = Math.abs(ls.x - rs.x) || 0.2;
-    const middle = (ls.x + rs.x) / 2, height = (ls.y + rs.y) / 2;
-    standing ||= { middle, height };
-    // The camera image is mirrored: moving to your right lowers x.
-    const lean = (standing.middle - middle) / width;
-    body.x = Math.abs(lean) > 0.35 ? Math.sign(lean) : 0;
-    const up = (wrist, shoulder) => (wrist.visibility ?? 1) > 0.5 && wrist.y < shoulder.y;
-    body.y = up(rw, rs) ? 1 : up(lw, ls) ? -1 : 0;
+    const height = (ls.y + rs.y) / 2;
+    standing ||= { height };
+    // Either arm, or both, can point. The first arm that points wins.
+    const aim = pointing(rs, re, rw, width) || pointing(ls, le, lw, width);
+    body.x = aim ? aim.x : 0;
+    body.y = aim ? aim.y : 0;
     if (standing.height - height > width * 0.3 && state.jumpY[0] === 0 && !state.battle && nose) state.jumpV[0] = 6.4;
-    help.textContent = 'Right hand up: forward · Left hand up: back · Step left/right: move · Jump: jump';
+    help.textContent = aim ? 'Pointing ' + (aim.y > 0 ? 'forward' : aim.y < 0 ? 'back' : aim.x > 0 ? 'right' : 'left')
+      : 'Point at the camera: forward · Hand high: back · Arm out to the side: left or right';
   }
 
   button.addEventListener('click', async () => {
